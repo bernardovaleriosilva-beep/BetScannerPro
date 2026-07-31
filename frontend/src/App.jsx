@@ -13,6 +13,8 @@ import StatsCards from "./components/StatsCards";
 import SurebetsList from "./components/SurebetsList";
 
 import useDashboard from "./hooks/useDashboard";
+import HouseChart from "./components/charts/HouseChart";
+import InsightCards from "./components/dashboard/InsightCards";
 
 function App() {
   const {
@@ -59,7 +61,8 @@ function App() {
             jogos={jogos}
             surebets={surebets}
           />
-
+          <InsightCards analytics={analytics} />
+          
           {loading && (
             <Loading texto="Carregando dados do BetScanner Pro..." />
           )}
@@ -91,8 +94,15 @@ function App() {
                 />
               </div>
 
-              <MarketChart data={mercados} />
+              <div className="analytics-grid">
+              <MarketChart
+                  data={mercados}
+                />
 
+                <HouseChart
+                  data={analytics?.casas ?? []}
+                />
+              </div>
               <div id="surebets-ativas">
                 <SurebetsList
                   surebets={surebets}
