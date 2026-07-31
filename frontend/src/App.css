@@ -766,3 +766,20 @@ cursor:pointer;
 .botao-atualizar:hover{
 filter:brightness(1.08);
 }
+.dashboard-intelligence-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.dashboard-intelligence-grid .best-surebet,
+.dashboard-intelligence-grid .recent-activity {
+  height: 100%;
+}
+
+@media (max-width: 1050px) {
+  .dashboard-intelligence-grid {
+    grid-template-columns: 1fr;
+  }
+}

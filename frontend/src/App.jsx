@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import "./App.css";
 
+import BestSurebet from "./components/dashboard/BestSurebet";
+import RecentActivity from "./components/dashboard/RecentActivity";
+import StatusBar from "./components/dashboard/StatusBar";
 import ErrorMessage from "./components/ErrorMessage";
 import Header from "./components/Header";
 import JogosTable from "./components/JogosTable";
@@ -8,6 +11,10 @@ import Loading from "./components/Loading";
 import Sidebar from "./components/Sidebar";
 import StatsCards from "./components/StatsCards";
 import SurebetsList from "./components/SurebetsList";
+
+import { obterDashboard } from "./services/dashboardService";
+import { listarJogos } from "./services/jogoService";
+import { listarSurebets } from "./services/surebetService";
 
 const INTERVALO_ATUALIZACAO = 60_000;
 
@@ -26,23 +33,6 @@ function App() {
   const [atualizando, setAtualizando] = useState(false);
   const [erro, setErro] = useState("");
 
-  const carregarJson = async (url) => {
-    const resposta = await fetch(url, {
-      method: "GET",
-      headers: {
-        Accept: "application/json",
-      },
-    });
-
-    if (!resposta.ok) {
-      throw new Error(
-        `Erro ${resposta.status} ao acessar ${url}.`,
-      );
-    }
-
-    return resposta.json();
-  };
-
   const carregarDados = useCallback(async () => {
     try {
       setErro("");
@@ -53,26 +43,15 @@ function App() {
         dadosJogos,
         dadosSurebets,
       ] = await Promise.all([
-        carregarJson("/api/dashboard"),
-        carregarJson("/api/jogos"),
-        carregarJson("/api/surebets"),
+        obterDashboard(),
+        listarJogos(),
+        listarSurebets(),
       ]);
 
-      setDashboard({
-        jogos: dadosDashboard?.jogos ?? 0,
-        odds: dadosDashboard?.odds ?? 0,
-        surebets_ativas:
-          dadosDashboard?.surebets_ativas ?? 0,
-        fontes_aprovadas:
-          dadosDashboard?.fontes_aprovadas ?? 0,
-        ultima_atualizacao:
-          dadosDashboard?.ultima_atualizacao ?? null,
-      });
+      setDashboard(dadosDashboard ?? {});
 
       setJogos(
-        Array.isArray(dadosJogos)
-          ? dadosJogos
-          : [],
+        Array.isArray(dadosJogos) ? dadosJogos : [],
       );
 
       setSurebets(
@@ -81,15 +60,12 @@ function App() {
           : [],
       );
     } catch (error) {
-      console.error(
-        "Erro ao carregar dados da API:",
-        error,
-      );
+      console.error("Erro ao carregar dashboard:", error);
 
       setErro(
         error instanceof Error
           ? error.message
-          : "Ocorreu um erro inesperado ao carregar os dados.",
+          : "Ocorreu um erro inesperado.",
       );
     } finally {
       setCarregando(false);
@@ -110,6 +86,20 @@ function App() {
     };
   }, [carregarDados]);
 
+  const melhorSurebet = useMemo(() => {
+    if (surebets.length === 0) {
+      return null;
+    }
+
+    return [...surebets].sort(
+      (a, b) =>
+        Number(b.lucro_percentual ?? 0) -
+        Number(a.lucro_percentual ?? 0),
+    )[0];
+  }, [surebets]);
+
+  const sistemaOnline = !erro && !carregando;
+
   return (
     <div className="layout">
       <Sidebar />
@@ -122,6 +112,12 @@ function App() {
         />
 
         <main>
+          <StatusBar
+            apiOnline={sistemaOnline}
+            scannerOnline={sistemaOnline}
+            bancoOnline={sistemaOnline}
+          />
+
           <StatsCards
             dashboard={dashboard}
             jogos={jogos}
@@ -141,7 +137,23 @@ function App() {
 
           {!carregando && !erro && (
             <>
-              <SurebetsList surebets={surebets} />
+              <div className="dashboard-intelligence-grid">
+                <BestSurebet surebet={melhorSurebet} />
+
+                <RecentActivity
+                  ultimaAtualizacao={
+                    dashboard.ultima_atualizacao
+                  }
+                  quantidadeJogos={dashboard.jogos}
+                  quantidadeSurebets={
+                    dashboard.surebets_ativas
+                  }
+                />
+              </div>
+
+              <div id="surebets-ativas">
+                <SurebetsList surebets={surebets} />
+              </div>
 
               <JogosTable jogos={jogos} />
             </>

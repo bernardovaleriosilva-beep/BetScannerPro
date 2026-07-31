@@ -1,0 +1,83 @@
+.best-surebet {
+  margin-top: 24px;
+  padding: 24px;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #13253b, #0b1727);
+  border: 1px solid #244d73;
+}
+
+.best-surebet-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.best-surebet-header span:first-child {
+  color: #22c55e;
+  font-weight: 700;
+}
+
+.profit {
+  font-size: 22px;
+  font-weight: 800;
+  color: #4ade80;
+}
+
+.best-surebet h2 {
+  margin: 18px 0 8px;
+}
+
+.market {
+  color: #9fb3c8;
+}
+
+.financial {
+  display: flex;
+  gap: 40px;
+  margin: 28px 0;
+}
+
+.financial div {
+  display: flex;
+  flex-direction: column;
+}
+
+.financial small {
+  color: #8ea3b7;
+}
+
+.financial strong {
+  margin-top: 4px;
+  font-size: 20px;
+}
+
+.best-surebet button {
+  background: #22c55e;
+  color: #07111f;
+}
+
+.best-surebet-empty {
+  padding: 30px 0;
+  color: #9fb3c8;
+}
+.best-surebet-casas {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 22px;
+  color: #cfd8e3;
+}
+
+.best-surebet-casas small {
+  color: #8ea3b7;
+}
+
+.best-surebet-details {
+  display: inline-flex;
+  padding: 11px 18px;
+  border-radius: 10px;
+  background: #22c55e;
+  color: #07111f;
+  font-weight: 800;
+  text-decoration: none;
+}
