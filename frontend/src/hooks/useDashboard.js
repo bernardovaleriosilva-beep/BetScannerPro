@@ -79,16 +79,24 @@ export default function useDashboard() {
   }, []);
 
   useEffect(() => {
-    carregar();
+  const carregamentoInicial = window.setTimeout(
+    () => {
+      void carregar();
+    },
+    0,
+  );
 
-    const intervalo = window.setInterval(
-      carregar,
-      INTERVALO_ATUALIZACAO,
-    );
+  const intervalo = window.setInterval(
+    () => {
+      void carregar();
+    },
+    INTERVALO_ATUALIZACAO,
+  );
 
-    return () => {
-      window.clearInterval(intervalo);
-    };
+  return () => {
+    window.clearTimeout(carregamentoInicial);
+    window.clearInterval(intervalo);
+  };
   }, [carregar]);
 
   useEffect(() => {
