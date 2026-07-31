@@ -8,12 +8,20 @@ from app.models.surebet import Surebet
 from app.providers.provider_factory import obter_provider
 from app.services.alerta_service import verificar_alerta
 from app.services.bookmaker_service import bookmaker_permitida
-from app.services.discovery_service import registrar_fonte_desconhecida
-from app.services.estatisticas_service import obter_variacao_percentual
+from app.services.discovery_service import (
+    registrar_fonte_desconhecida,
+)
+from app.services.estatisticas_service import (
+    obter_variacao_percentual,
+)
+from app.services.event_service import publicar_evento
 from app.services.jogo_service import salvar_jogo
 from app.services.odd_service import salvar_odd
-from app.services.surebet_detector_service import detectar_surebet
+from app.services.surebet_detector_service import (
+    detectar_surebet,
+)
 from app.services.surebet_persistencia_service import (
+    buscar_surebet_ativa,
     desativar_surebet,
     salvar_ou_atualizar_surebet,
 )
@@ -38,7 +46,7 @@ def processar_surebets_do_jogo(
     mercados_encontrados: set[str],
 ) -> tuple[int, int, int]:
     """
-    Detecta e sincroniza as surebets de um jogo.
+    Detecta, persiste e publica os eventos das surebets.
 
     Retorna:
         quantidade_detectadas,
@@ -68,6 +76,12 @@ def processar_surebets_do_jogo(
 
     for mercado in mercados_para_processar:
         try:
+            surebet_anterior = buscar_surebet_ativa(
+                banco=banco,
+                jogo_id=jogo_id,
+                mercado=mercado,
+            )
+
             oportunidade = detectar_surebet(
                 banco=banco,
                 jogo_id=jogo_id,
@@ -85,6 +99,19 @@ def processar_surebets_do_jogo(
                 if foi_desativada:
                     quantidade_desativadas += 1
 
+                    publicar_evento(
+                        tipo="surebet_desativada",
+                        dados={
+                            "surebet_id": (
+                                surebet_anterior.id
+                                if surebet_anterior
+                                else None
+                            ),
+                            "jogo_id": jogo_id,
+                            "mercado": mercado,
+                        },
+                    )
+
                     logger.info(
                         "Surebet desativada | "
                         "Jogo ID: %s | Mercado: %s",
@@ -96,6 +123,20 @@ def processar_surebets_do_jogo(
 
             quantidade_detectadas += 1
 
+            era_nova = surebet_anterior is None
+
+            lucro_anterior = (
+                surebet_anterior.lucro_percentual
+                if surebet_anterior is not None
+                else None
+            )
+
+            retorno_anterior = (
+                surebet_anterior.retorno_garantido
+                if surebet_anterior is not None
+                else None
+            )
+
             surebet = salvar_ou_atualizar_surebet(
                 banco=banco,
                 oportunidade=oportunidade,
@@ -103,6 +144,40 @@ def processar_surebets_do_jogo(
             )
 
             quantidade_salvas += 1
+
+            valores_foram_alterados = (
+                era_nova
+                or lucro_anterior
+                != surebet.lucro_percentual
+                or retorno_anterior
+                != surebet.retorno_garantido
+            )
+
+            if valores_foram_alterados:
+                tipo_evento = (
+                    "nova_surebet"
+                    if era_nova
+                    else "surebet_atualizada"
+                )
+
+                publicar_evento(
+                    tipo=tipo_evento,
+                    dados={
+                        "surebet_id": surebet.id,
+                        "jogo_id": jogo_id,
+                        "mercado": mercado,
+                        "lucro_percentual": (
+                            oportunidade.lucro_percentual
+                        ),
+                        "investimento_total": (
+                            BANCA_TOTAL_SUREBET
+                        ),
+                        "retorno_garantido": (
+                            oportunidade.retorno_garantido
+                        ),
+                        "snapshot": surebet.snapshot,
+                    },
+                )
 
             logger.warning(
                 "SUREBET ATIVA | ID: %s | "
@@ -139,13 +214,29 @@ def executar_scanner() -> None:
     banco = SessionLocal()
 
     try:
-        logger.info("Iniciando nova execução do scanner.")
+        logger.info(
+            "Iniciando nova execução do scanner."
+        )
 
         provider = obter_provider()
         jogos = provider.buscar_jogos()
 
         if not jogos:
-            logger.warning("Nenhum jogo encontrado.")
+            logger.warning(
+                "Nenhum jogo encontrado."
+            )
+
+            publicar_evento(
+                tipo="scanner_concluido",
+                dados={
+                    "jogos": 0,
+                    "odds": 0,
+                    "surebets_detectadas": 0,
+                    "surebets_salvas": 0,
+                    "surebets_desativadas": 0,
+                },
+            )
+
             return
 
         quantidade_jogos = 0
@@ -181,7 +272,10 @@ def executar_scanner() -> None:
                 quantidade_jogos += 1
                 mercados_encontrados: set[str] = set()
 
-                for casa in dados_jogo.get("bookmakers", []):
+                for casa in dados_jogo.get(
+                    "bookmakers",
+                    [],
+                ):
                     api_nome_casa = casa.get("key")
 
                     nome_casa = casa.get(
@@ -221,8 +315,13 @@ def executar_scanner() -> None:
                         casas_ignoradas += 1
                         continue
 
-                    for mercado in casa.get("markets", []):
-                        nome_mercado = mercado.get("key")
+                    for mercado in casa.get(
+                        "markets",
+                        [],
+                    ):
+                        nome_mercado = mercado.get(
+                            "key"
+                        )
 
                         if not nome_mercado:
                             continue
@@ -250,8 +349,13 @@ def executar_scanner() -> None:
                                 continue
 
                             try:
-                                valor_odd = float(valor_odd)
-                            except (TypeError, ValueError):
+                                valor_odd = float(
+                                    valor_odd
+                                )
+                            except (
+                                TypeError,
+                                ValueError,
+                            ):
                                 continue
 
                             if valor_odd <= 1:
@@ -260,7 +364,9 @@ def executar_scanner() -> None:
                             odd_salva = salvar_odd(
                                 banco=banco,
                                 jogo_id=jogo_salvo.id,
-                                bookmaker_fonte_id=fonte.id,
+                                bookmaker_fonte_id=(
+                                    fonte.id
+                                ),
                                 casa=nome_casa,
                                 mercado=nome_mercado,
                                 resultado=nome_resultado,
@@ -276,10 +382,14 @@ def executar_scanner() -> None:
                                 )
                             )
 
-                            mensagem_alerta = verificar_alerta(
-                                banco=banco,
-                                odd=odd_salva,
-                                variacao_percentual=variacao,
+                            mensagem_alerta = (
+                                verificar_alerta(
+                                    banco=banco,
+                                    odd=odd_salva,
+                                    variacao_percentual=(
+                                        variacao
+                                    ),
+                                )
                             )
 
                             if mensagem_alerta:
@@ -329,6 +439,23 @@ def executar_scanner() -> None:
                     ),
                 )
 
+        publicar_evento(
+            tipo="scanner_concluido",
+            dados={
+                "jogos": quantidade_jogos,
+                "odds": quantidade_odds,
+                "casas_ignoradas": casas_ignoradas,
+                "fontes_descobertas": fontes_descobertas,
+                "surebets_detectadas": (
+                    surebets_detectadas
+                ),
+                "surebets_salvas": surebets_salvas,
+                "surebets_desativadas": (
+                    surebets_desativadas
+                ),
+            },
+        )
+
         logger.info(
             "Execução concluída | "
             "Jogos: %s | "
@@ -349,8 +476,19 @@ def executar_scanner() -> None:
 
     except Exception:
         banco.rollback()
+
         logger.exception(
             "Erro durante a execução do scanner."
+        )
+
+        publicar_evento(
+            tipo="scanner_erro",
+            dados={
+                "mensagem": (
+                    "Erro durante a execução "
+                    "do scanner."
+                ),
+            },
         )
 
     finally:

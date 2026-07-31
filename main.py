@@ -1,10 +1,15 @@
+from datetime import datetime
+from typing import Any
+
 from fastapi import (
     Depends,
     FastAPI,
     WebSocket,
     WebSocketDisconnect,
+    status,
 )
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.dashboard import router as dashboard_router
@@ -13,6 +18,17 @@ from app.api.surebets import router as surebets_router
 from app.services.analytics_service import obter_analytics
 from app.services.websocket_manager import websocket_manager
 from database.database import get_db
+
+
+class EventoSistema(BaseModel):
+    tipo: str = Field(
+        min_length=1,
+        max_length=100,
+    )
+
+    dados: dict[str, Any] = Field(
+        default_factory=dict,
+    )
 
 
 app = FastAPI(
@@ -41,7 +57,7 @@ app.include_router(surebets_router)
 
 
 @app.get("/")
-def raiz() -> dict:
+def raiz() -> dict[str, Any]:
     return {
         "status": "online",
         "sistema": "BetScanner Pro",
@@ -50,7 +66,7 @@ def raiz() -> dict:
 
 
 @app.get("/health")
-def health_check() -> dict:
+def health_check() -> dict[str, Any]:
     return {
         "status": "ok",
         "websocket_conexoes": len(
@@ -62,8 +78,32 @@ def health_check() -> dict:
 @app.get("/api/analytics")
 def analytics(
     db: Session = Depends(get_db),
-) -> dict:
+) -> dict[str, Any]:
     return obter_analytics(db)
+
+
+@app.post(
+    "/api/eventos/publicar",
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def publicar_evento(
+    evento: EventoSistema,
+) -> dict[str, Any]:
+    mensagem = {
+        "tipo": evento.tipo,
+        **evento.dados,
+        "criado_em": datetime.now().isoformat(),
+    }
+
+    await websocket_manager.transmitir(mensagem)
+
+    return {
+        "status": "publicado",
+        "tipo": evento.tipo,
+        "conexoes_notificadas": len(
+            websocket_manager.conexoes_ativas
+        ),
+    }
 
 
 @app.websocket("/ws")

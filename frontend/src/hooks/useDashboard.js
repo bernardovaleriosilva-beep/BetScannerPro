@@ -1,11 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 
+import { obterAnalytics } from "../services/analyticsService";
 import { obterDashboard } from "../services/dashboardService";
 import { listarJogos } from "../services/jogoService";
 import { listarSurebets } from "../services/surebetService";
-import { obterAnalytics } from "../services/analyticsService";
+import websocketService from "../services/websocketService";
 
-const INTERVALO_ATUALIZACAO = 60000;
+const INTERVALO_ATUALIZACAO = 60_000;
 
 export default function useDashboard() {
   const [dashboard, setDashboard] = useState({});
@@ -16,6 +22,12 @@ export default function useDashboard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+
+  const [websocketOnline, setWebsocketOnline] =
+    useState(false);
+
+  const [ultimoEvento, setUltimoEvento] =
+    useState(null);
 
   const carregar = useCallback(async () => {
     try {
@@ -34,15 +46,31 @@ export default function useDashboard() {
         obterAnalytics(),
       ]);
 
-      setDashboard(dashboardData);
-      setJogos(jogosData);
-      setSurebets(surebetsData);
-      setAnalytics(analyticsData);
+      setDashboard(dashboardData ?? {});
+
+      setJogos(
+        Array.isArray(jogosData)
+          ? jogosData
+          : [],
+      );
+
+      setSurebets(
+        Array.isArray(surebetsData)
+          ? surebetsData
+          : [],
+      );
+
+      setAnalytics(analyticsData ?? null);
     } catch (err) {
+      console.error(
+        "Erro ao carregar o Dashboard:",
+        err,
+      );
+
       setError(
         err instanceof Error
           ? err.message
-          : "Erro inesperado.",
+          : "Erro inesperado ao carregar os dados.",
       );
     } finally {
       setLoading(false);
@@ -53,12 +81,66 @@ export default function useDashboard() {
   useEffect(() => {
     carregar();
 
-    const intervalo = setInterval(
+    const intervalo = window.setInterval(
       carregar,
       INTERVALO_ATUALIZACAO,
     );
 
-    return () => clearInterval(intervalo);
+    return () => {
+      window.clearInterval(intervalo);
+    };
+  }, [carregar]);
+
+  useEffect(() => {
+    websocketService.connect();
+
+    const verificarConexao = window.setInterval(
+      () => {
+        setWebsocketOnline(
+          websocketService.connected,
+        );
+      },
+      1_000,
+    );
+
+    const unsubscribe =
+      websocketService.subscribe((evento) => {
+        console.log(
+          "Evento WebSocket recebido:",
+          evento,
+        );
+
+        setUltimoEvento(evento);
+
+        if (
+          evento.tipo === "conexao" &&
+          evento.status === "conectado"
+        ) {
+          setWebsocketOnline(true);
+          return;
+        }
+
+        const eventosQueAtualizamDashboard = [
+          "nova_surebet",
+          "surebet_atualizada",
+          "surebet_desativada",
+          "odds_atualizadas",
+          "scanner_concluido",
+        ];
+
+        if (
+          eventosQueAtualizamDashboard.includes(
+            evento.tipo,
+          )
+        ) {
+          carregar();
+        }
+      });
+
+    return () => {
+      window.clearInterval(verificarConexao);
+      unsubscribe();
+    };
   }, [carregar]);
 
   const melhorSurebet = useMemo(() => {
@@ -68,8 +150,8 @@ export default function useDashboard() {
 
     return [...surebets].sort(
       (a, b) =>
-        (b.lucro_percentual ?? 0) -
-        (a.lucro_percentual ?? 0),
+        Number(b.lucro_percentual ?? 0) -
+        Number(a.lucro_percentual ?? 0),
     )[0];
   }, [surebets]);
 
@@ -79,9 +161,14 @@ export default function useDashboard() {
     surebets,
     analytics,
     melhorSurebet,
+
     loading,
     refreshing,
     error,
+
+    websocketOnline,
+    ultimoEvento,
+
     atualizar: carregar,
   };
 }
