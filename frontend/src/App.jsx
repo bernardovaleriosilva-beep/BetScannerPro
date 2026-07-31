@@ -15,8 +15,11 @@ import SurebetsList from "./components/SurebetsList";
 import useDashboard from "./hooks/useDashboard";
 import HouseChart from "./components/charts/HouseChart";
 import InsightCards from "./components/dashboard/InsightCards";
+import ToastContainer from "./ui/ToastContainer";
+import useRealtimeNotifications from "./hooks/useRealtimeNotifications";
 
 function App() {
+  useRealtimeNotifications();
   const {
     dashboard,
     jogos,
@@ -39,6 +42,7 @@ function App() {
 
   return (
     <div className="layout">
+      <ToastContainer />
       <Sidebar />
 
       <div className="conteudo">
@@ -62,7 +66,7 @@ function App() {
             surebets={surebets}
           />
           <InsightCards analytics={analytics} />
-          
+
           {loading && (
             <Loading texto="Carregando dados do BetScanner Pro..." />
           )}
