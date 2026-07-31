@@ -1,42 +1,49 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
-import {
-  buscarDashboard,
-  buscarJogos,
-  buscarSurebets,
-} from "../api/api";
+import { obterDashboard } from "../services/dashboardService";
+import { listarJogos } from "../services/jogoService";
+import { listarSurebets } from "../services/surebetService";
+import { obterAnalytics } from "../services/analyticsService";
 
-const INTERVALO = 60000;
+const INTERVALO_ATUALIZACAO = 60000;
 
-export function useDashboard() {
+export default function useDashboard() {
   const [dashboard, setDashboard] = useState({});
   const [jogos, setJogos] = useState([]);
   const [surebets, setSurebets] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [erro, setErro] = useState("");
+  const [error, setError] = useState("");
 
-  const atualizar = useCallback(async () => {
+  const carregar = useCallback(async () => {
     try {
-      setErro("");
       setRefreshing(true);
+      setError("");
 
       const [
-        dadosDashboard,
-        dadosJogos,
-        dadosSurebets,
+        dashboardData,
+        jogosData,
+        surebetsData,
+        analyticsData,
       ] = await Promise.all([
-        buscarDashboard(),
-        buscarJogos(),
-        buscarSurebets(),
+        obterDashboard(),
+        listarJogos(),
+        listarSurebets(),
+        obterAnalytics(),
       ]);
 
-      setDashboard(dadosDashboard);
-      setJogos(dadosJogos);
-      setSurebets(dadosSurebets);
-    } catch (e) {
-      setErro(e.message);
+      setDashboard(dashboardData);
+      setJogos(jogosData);
+      setSurebets(surebetsData);
+      setAnalytics(analyticsData);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Erro inesperado.",
+      );
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -44,23 +51,37 @@ export function useDashboard() {
   }, []);
 
   useEffect(() => {
-    atualizar();
+    carregar();
 
-    const timer = setInterval(
-      atualizar,
-      INTERVALO,
+    const intervalo = setInterval(
+      carregar,
+      INTERVALO_ATUALIZACAO,
     );
 
-    return () => clearInterval(timer);
-  }, [atualizar]);
+    return () => clearInterval(intervalo);
+  }, [carregar]);
+
+  const melhorSurebet = useMemo(() => {
+    if (!surebets.length) {
+      return null;
+    }
+
+    return [...surebets].sort(
+      (a, b) =>
+        (b.lucro_percentual ?? 0) -
+        (a.lucro_percentual ?? 0),
+    )[0];
+  }, [surebets]);
 
   return {
     dashboard,
     jogos,
     surebets,
+    analytics,
+    melhorSurebet,
     loading,
     refreshing,
-    erro,
-    atualizar,
+    error,
+    atualizar: carregar,
   };
 }
