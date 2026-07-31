@@ -10,6 +10,7 @@ const NotificationContext = createContext(null);
 
 export function NotificationProvider({ children }) {
   const [notifications, setNotifications] = useState([]);
+  const [activity, setActivity] = useState([]);
 
   const removeNotification = useCallback((id) => {
     setNotifications((current) =>
@@ -17,34 +18,48 @@ export function NotificationProvider({ children }) {
     );
   }, []);
 
-  const addNotification = useCallback((notification) => {
-    const id =
-      crypto.randomUUID?.() ??
-      Date.now().toString();
+  const addNotification = useCallback(
+    (notification) => {
+      const id =
+        crypto.randomUUID?.() ??
+        Date.now().toString();
 
-    const item = {
-      id,
-      duration: 5000,
-      ...notification,
-    };
+      const item = {
+        id,
+        duration: 5000,
+        createdAt: new Date().toISOString(),
+        ...notification,
+      };
 
-    setNotifications((current) => [
-      ...current,
-      item,
-    ]);
+      setNotifications((current) => [
+        ...current,
+        item,
+      ]);
 
-    window.setTimeout(() => {
-      removeNotification(id);
-    }, item.duration);
-  }, [removeNotification]);
+      setActivity((current) =>
+        [item, ...current].slice(0, 50),
+      );
+
+      window.setTimeout(() => {
+        removeNotification(id);
+      }, item.duration);
+    },
+    [removeNotification],
+  );
 
   const value = useMemo(
     () => ({
       notifications,
+      activity,
       addNotification,
       removeNotification,
     }),
-    [notifications, addNotification, removeNotification],
+    [
+      notifications,
+      activity,
+      addNotification,
+      removeNotification,
+    ],
   );
 
   return (
