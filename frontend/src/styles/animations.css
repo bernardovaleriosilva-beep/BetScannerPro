@@ -1,0 +1,32 @@
+@keyframes betscan-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes betscan-slide-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes betscan-spin {
+  to { transform: rotate(360deg); }
+}
+
+.ui-fade-in {
+  animation: betscan-fade-in var(--transition-normal);
+}
+
+.ui-slide-up {
+  animation: betscan-slide-up var(--transition-normal);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
