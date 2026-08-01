@@ -45,3 +45,96 @@
     background:#374151;
     color:white;
 }
+.filter-eyebrow {
+  display: block;
+  margin-bottom: 5px;
+  color: #22c55e;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.filter-status {
+  color: #94a3b8;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.filter-input-group {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 10px;
+  background: #0d1727;
+}
+
+.filter-input-group input {
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+.filter-input-group > span {
+  padding: 0 12px;
+  color: #94a3b8;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.filter-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.filter-auto-apply {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.filter-auto-apply__indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.7);
+}
+
+.filter-auto-apply__indicator--loading {
+  animation: filterPulse 700ms ease-in-out infinite alternate;
+}
+
+.filter-footer .secondary:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+@keyframes filterPulse {
+  from {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+@media (max-width: 720px) {
+  .filter-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .filter-footer .secondary {
+    width: 100%;
+  }
+}

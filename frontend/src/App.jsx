@@ -102,6 +102,8 @@ function App() {
           <FilterPanel
             filtros={filtros}
             onApply={aplicarFiltros}
+            refreshing={refreshing}
+            totalResultados={surebets.length}
           />
 
           {loading && (
