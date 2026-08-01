@@ -15,6 +15,9 @@ from app.services.estatisticas_service import (
     obter_variacao_percentual,
 )
 from app.services.event_service import publicar_evento
+from app.services.intelligence.opportunity_score import (
+    enriquecer_surebet,
+)
 from app.services.jogo_service import salvar_jogo
 from app.services.odd_service import salvar_odd
 from app.services.surebet_detector_service import (
@@ -160,9 +163,8 @@ def processar_surebets_do_jogo(
                     else "surebet_atualizada"
                 )
 
-                publicar_evento(
-                    tipo=tipo_evento,
-                    dados={
+                dados_evento = enriquecer_surebet(
+                    {
                         "surebet_id": surebet.id,
                         "jogo_id": jogo_id,
                         "mercado": mercado,
@@ -176,7 +178,12 @@ def processar_surebets_do_jogo(
                             oportunidade.retorno_garantido
                         ),
                         "snapshot": surebet.snapshot,
-                    },
+                    }
+                )
+
+                publicar_evento(
+                    tipo=tipo_evento,
+                    dados=dados_evento,
                 )
 
             logger.warning(

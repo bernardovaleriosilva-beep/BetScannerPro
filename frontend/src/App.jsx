@@ -20,6 +20,8 @@ import useDashboard from "./hooks/useDashboard";
 import useRealtimeNotifications from "./hooks/useRealtimeNotifications";
 import useRealtimeStatus from "./hooks/useRealtimeStatus";
 import ToastContainer from "./ui/ToastContainer";
+import AlertCenter from "./components/alerts/AlertCenter";
+import useRealtimeAlerts from "./hooks/useRealtimeAlerts";
 
 const MarketChart = lazy(() =>
   import("./components/charts/MarketChart"),
@@ -32,6 +34,7 @@ const HouseChart = lazy(() =>
 function App() {
   useRealtimeNotifications();
   useRealtimeStatus();
+  useRealtimeAlerts();
 
   const { status } = useSystemStatus();
 
@@ -112,6 +115,8 @@ function App() {
                 summary={analytics?.summary}
                 insights={insights}
               />
+              
+              <AlertCenter surebets={surebets} />
 
               <div className="dashboard-intelligence-grid">
                 <BestSurebet surebet={melhorSurebet} />
