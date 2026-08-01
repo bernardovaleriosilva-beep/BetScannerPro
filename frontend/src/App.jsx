@@ -17,9 +17,15 @@ import SurebetsList from "./components/SurebetsList";
 import useDashboard from "./hooks/useDashboard";
 import useRealtimeNotifications from "./hooks/useRealtimeNotifications";
 import ToastContainer from "./ui/ToastContainer";
+import { useSystemStatus } from "./context/SystemStatusContext";
+import useRealtimeStatus from "./hooks/useRealtimeStatus";
 
 function App() {
   useRealtimeNotifications();
+  useRealtimeNotifications();
+  useRealtimeStatus();
+
+const { status } = useSystemStatus();
 
   const {
     dashboard,
@@ -33,7 +39,7 @@ function App() {
     atualizar,
   } = useDashboard();
 
-  const sistemaOnline = !loading && !error;
+
 
   const mercados = Array.isArray(
     analytics?.mercados,
@@ -56,10 +62,11 @@ function App() {
 
         <main>
           <StatusBar
-            apiOnline={sistemaOnline}
-            scannerOnline={sistemaOnline}
-            bancoOnline={sistemaOnline}
-            frontendOnline
+            apiOnline={status.api}
+            scannerOnline={status.scanner}
+            bancoOnline={status.banco}
+            frontendOnline={status.frontend}
+            websocketOnline={status.websocket}
           />
 
           <StatsCards

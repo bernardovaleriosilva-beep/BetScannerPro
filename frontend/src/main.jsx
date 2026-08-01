@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 
 import App from "./App.jsx";
 import { NotificationProvider } from "./context/NotificationContext.jsx";
+import { SystemStatusProvider } from "./context/SystemStatusContext.jsx";
 
 import "./index.css";
 import "./styles/variables.css";
@@ -13,8 +14,10 @@ import "./styles/ActivityFeed.css";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
-    <NotificationProvider>
-      <App />
-    </NotificationProvider>
+    <SystemStatusProvider>
+      <NotificationProvider>
+        <App />
+      </NotificationProvider>
+    </SystemStatusProvider>
   </StrictMode>,
 );
