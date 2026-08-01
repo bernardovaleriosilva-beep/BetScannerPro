@@ -1,0 +1,111 @@
+.odd-history-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.odd-history-panel__summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.odd-history-panel__summary article {
+  padding: 15px;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  border-radius: 12px;
+  background: rgba(15, 29, 47, 0.78);
+}
+
+.odd-history-panel__summary small {
+  display: block;
+  color: #7f8da1;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+
+.odd-history-panel__summary strong {
+  display: block;
+  margin-top: 7px;
+  color: #f8fafc;
+  font-size: 17px;
+}
+
+.odd-history-panel__message,
+.odd-history-panel__empty {
+  display: grid;
+  min-height: 180px;
+  place-items: center;
+  border: 1px dashed #2a3b51;
+  border-radius: 14px;
+  color: #94a3b8;
+  text-align: center;
+}
+
+.odd-history-panel__error {
+  padding: 18px;
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  border-radius: 14px;
+  background: rgba(239, 68, 68, 0.08);
+  color: #fecaca;
+}
+
+.odd-history-panel__error p {
+  margin: 0 0 12px;
+}
+
+.odd-history-panel__trend {
+  padding: 17px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 14px;
+  background: rgba(15, 29, 47, 0.72);
+}
+
+.odd-history-panel__trend small {
+  display: block;
+  color: #7f8da1;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+
+.odd-history-panel__trend strong {
+  display: block;
+  margin-top: 7px;
+  font-size: 19px;
+}
+
+.odd-history-panel__trend p {
+  margin: 7px 0 0;
+  color: #aeb9c8;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.odd-history-panel__trend--alta strong {
+  color: #4ade80;
+}
+
+.odd-history-panel__trend--queda strong {
+  color: #f87171;
+}
+
+.odd-history-panel__trend--neutra strong {
+  color: #fbbf24;
+}
+
+.odd-history-panel__updated {
+  color: #7f8da1;
+  font-size: 12px;
+}
+
+.odd-history-panel__updated strong {
+  color: #cbd5e1;
+}
+
+@media (max-width: 520px) {
+  .odd-history-panel__summary {
+    grid-template-columns: 1fr;
+  }
+}

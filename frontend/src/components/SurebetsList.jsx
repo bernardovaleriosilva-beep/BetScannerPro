@@ -1,3 +1,8 @@
+import { useState } from "react";
+
+import OddHistoryPanel from "./odds/OddHistoryPanel";
+import Drawer from "../ui/Drawer";
+
 function formatarNumero(valor, casasDecimais = 2) {
   const numero = Number(valor);
 
@@ -95,149 +100,209 @@ function obterApostas(snapshot) {
 }
 
 export default function SurebetsList({ surebets }) {
+  const [oddSelecionada, setOddSelecionada] =
+    useState(null);
+
+  function abrirHistorico(aposta, surebet) {
+    if (!aposta.odd_id) {
+      return;
+    }
+
+    setOddSelecionada({
+      oddId: aposta.odd_id,
+      oddAtual: aposta.odd ?? aposta.preco,
+      casa:
+        aposta.casa ??
+        aposta.bookmaker ??
+        "Casa não informada",
+      resultado:
+        aposta.resultado ??
+        aposta.nome ??
+        "Resultado",
+      jogo:
+        surebet.jogo ??
+        `${surebet.mandante} x ${surebet.visitante}`,
+    });
+  }
+
+  function fecharHistorico() {
+    setOddSelecionada(null);
+  }
+
   return (
-    <section className="secao">
-      <div className="titulo-secao">
-        <div>
-          <p className="subtitulo-secao">
-            Oportunidades
-          </p>
+    <>
+      <section className="secao">
+        <div className="titulo-secao">
+          <div>
+            <p className="subtitulo-secao">
+              Oportunidades
+            </p>
 
-          <h2>Surebets ativas</h2>
+            <h2>Surebets ativas</h2>
+          </div>
+
+          <span>
+            {surebets.length}{" "}
+            {surebets.length === 1
+              ? "encontrada"
+              : "encontradas"}
+          </span>
         </div>
 
-        <span>
-          {surebets.length}{" "}
-          {surebets.length === 1
-            ? "encontrada"
-            : "encontradas"}
-        </span>
-      </div>
+        {surebets.length === 0 ? (
+          <div className="vazio">
+            Nenhuma surebet ativa neste momento.
+          </div>
+        ) : (
+          <div className="grade-oportunidades">
+            {surebets.map((surebet) => {
+              const apostas = obterApostas(
+                surebet.snapshot,
+              );
 
-      {surebets.length === 0 ? (
-        <div className="vazio">
-          Nenhuma surebet ativa neste momento.
-        </div>
-      ) : (
-        <div className="grade-oportunidades">
-          {surebets.map((surebet) => {
-            const apostas = obterApostas(
-              surebet.snapshot,
-            );
+              return (
+                <article
+                  className="oportunidade"
+                  key={surebet.id}
+                >
+                  <div className="oportunidade-topo">
+                    <div>
+                      <span className="mercado">
+                        {surebet.mercado}
+                      </span>
 
-            return (
-              <article
-                className="oportunidade"
-                key={surebet.id}
-              >
-                <div className="oportunidade-topo">
-                  <div>
-                    <span className="mercado">
-                      {surebet.mercado}
+                      <h3>
+                        {surebet.jogo ??
+                          `${surebet.mandante} x ${surebet.visitante}`}
+                      </h3>
+                    </div>
+
+                    <span className="lucro">
+                      +
+                      {formatarNumero(
+                        surebet.lucro_percentual,
+                      )}
+                      %
+                    </span>
+                  </div>
+
+                  <div className="resumo-financeiro">
+                    <span>
+                      <small>Investimento</small>
+                      <strong>
+                        {formatarMoeda(
+                          surebet.investimento_total,
+                        )}
+                      </strong>
                     </span>
 
-                    <h3>
-                      {surebet.jogo ??
-                        `${surebet.mandante} x ${surebet.visitante}`}
-                    </h3>
+                    <span>
+                      <small>Retorno garantido</small>
+                      <strong>
+                        {formatarMoeda(
+                          surebet.retorno_garantido,
+                        )}
+                      </strong>
+                    </span>
+
+                    <span>
+                      <small>Lucro estimado</small>
+                      <strong>
+                        {formatarMoeda(
+                          surebet.lucro_estimado,
+                        )}
+                      </strong>
+                    </span>
                   </div>
 
-                  <span className="lucro">
-                    +
-                    {formatarNumero(
-                      surebet.lucro_percentual,
-                    )}
-                    %
-                  </span>
-                </div>
+                  {apostas.length > 0 && (
+                    <div className="apostas">
+                      {apostas.map(
+                        (aposta, indice) => (
+                          <div
+                            className="aposta"
+                            key={`${surebet.id}-${aposta.resultado ?? indice}`}
+                          >
+                            <strong>
+                              {aposta.resultado ??
+                                aposta.nome ??
+                                "Resultado"}
+                            </strong>
 
-                <div className="resumo-financeiro">
-                  <span>
-                    <small>Investimento</small>
-
-                    <strong>
-                      {formatarMoeda(
-                        surebet.investimento_total,
-                      )}
-                    </strong>
-                  </span>
-
-                  <span>
-                    <small>Retorno garantido</small>
-
-                    <strong>
-                      {formatarMoeda(
-                        surebet.retorno_garantido,
-                      )}
-                    </strong>
-                  </span>
-
-                  <span>
-                    <small>Lucro estimado</small>
-
-                    <strong>
-                      {formatarMoeda(
-                        surebet.lucro_estimado,
-                      )}
-                    </strong>
-                  </span>
-                </div>
-
-                {apostas.length > 0 && (
-                  <div className="apostas">
-                    {apostas.map(
-                      (aposta, indice) => (
-                        <div
-                          className="aposta"
-                          key={`${surebet.id}-${aposta.resultado ?? indice}`}
-                        >
-                          <strong>
-                            {aposta.resultado ??
-                              aposta.nome ??
-                              "Resultado"}
-                          </strong>
-
-                          <span>
-                            {aposta.casa ??
-                              aposta.bookmaker ??
-                              "Casa não informada"}
-                          </span>
-
-                          <span>
-                            Odd{" "}
-                            {formatarNumero(
-                              aposta.odd ??
-                                aposta.preco,
-                            )}
-                          </span>
-
-                          {(aposta.valor_apostar ??
-                            aposta.stake) != null && (
                             <span>
-                              Apostar{" "}
-                              {formatarMoeda(
-                                aposta.valor_apostar ??
-                                  aposta.stake,
+                              {aposta.casa ??
+                                aposta.bookmaker ??
+                                "Casa não informada"}
+                            </span>
+
+                            <span>
+                              Odd{" "}
+                              {formatarNumero(
+                                aposta.odd ??
+                                  aposta.preco,
                               )}
                             </span>
-                          )}
-                        </div>
-                      ),
-                    )}
-                  </div>
-                )}
 
-                <footer className="oportunidade-rodape">
-                  Atualizada em{" "}
-                  {formatarData(
-                    surebet.atualizada_em,
+                            {(aposta.valor_apostar ??
+                              aposta.stake) != null && (
+                              <span>
+                                Apostar{" "}
+                                {formatarMoeda(
+                                  aposta.valor_apostar ??
+                                    aposta.stake,
+                                )}
+                              </span>
+                            )}
+
+                            {aposta.odd_id && (
+                              <button
+                                type="button"
+                                className="aposta-historico"
+                                onClick={() =>
+                                  abrirHistorico(
+                                    aposta,
+                                    surebet,
+                                  )
+                                }
+                              >
+                                📈 Ver histórico
+                              </button>
+                            )}
+                          </div>
+                        ),
+                      )}
+                    </div>
                   )}
-                </footer>
-              </article>
-            );
-          })}
-        </div>
-      )}
-    </section>
+
+                  <footer className="oportunidade-rodape">
+                    Atualizada em{" "}
+                    {formatarData(
+                      surebet.atualizada_em,
+                    )}
+                  </footer>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <Drawer
+        open={Boolean(oddSelecionada)}
+        title={
+          oddSelecionada
+            ? `Histórico — ${oddSelecionada.jogo}`
+            : "Histórico da odd"
+        }
+        onClose={fecharHistorico}
+      >
+        <OddHistoryPanel
+          oddId={oddSelecionada?.oddId}
+          oddAtual={oddSelecionada?.oddAtual}
+          casa={oddSelecionada?.casa}
+          resultado={oddSelecionada?.resultado}
+        />
+      </Drawer>
+    </>
   );
 }

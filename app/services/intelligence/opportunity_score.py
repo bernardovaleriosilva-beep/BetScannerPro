@@ -1,7 +1,9 @@
 from typing import Any
 
 from .classifier import classificar_score
-
+from app.services.alert_engine import (
+    avaliar_alertas,
+    )
 
 def calcular_opportunity_score(
     lucro_percentual: float,
@@ -33,9 +35,16 @@ def enriquecer_surebet(
         min(5, round(score / 20)),
     )
 
-    return {
+    surebet_enriquecida = {
         **surebet,
         "opportunity_score": score,
         "estrelas": estrelas,
         "classificacao": classificar_score(score),
+    }
+
+    return {
+        **surebet_enriquecida,
+        "alertas": avaliar_alertas(
+            surebet_enriquecida,
+        ),
     }
