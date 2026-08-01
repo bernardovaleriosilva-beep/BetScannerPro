@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 
 import "./App.css";
 
+import AlertCenter from "./components/alerts/AlertCenter";
 import ActivityFeed from "./components/dashboard/ActivityFeed";
 import BestSurebet from "./components/dashboard/BestSurebet";
 import ExecutiveSummary from "./components/dashboard/ExecutiveSummary";
@@ -9,6 +10,7 @@ import InsightCards from "./components/dashboard/InsightCards";
 import RecentActivity from "./components/dashboard/RecentActivity";
 import StatusBar from "./components/dashboard/StatusBar";
 import ErrorMessage from "./components/ErrorMessage";
+import FilterPanel from "./components/filters/FilterPanel";
 import Header from "./components/Header";
 import JogosTable from "./components/JogosTable";
 import Loading from "./components/Loading";
@@ -17,11 +19,10 @@ import StatsCards from "./components/StatsCards";
 import SurebetsList from "./components/SurebetsList";
 import { useSystemStatus } from "./context/SystemStatusContext";
 import useDashboard from "./hooks/useDashboard";
+import useRealtimeAlerts from "./hooks/useRealtimeAlerts";
 import useRealtimeNotifications from "./hooks/useRealtimeNotifications";
 import useRealtimeStatus from "./hooks/useRealtimeStatus";
 import ToastContainer from "./ui/ToastContainer";
-import AlertCenter from "./components/alerts/AlertCenter";
-import useRealtimeAlerts from "./hooks/useRealtimeAlerts";
 
 const MarketChart = lazy(() =>
   import("./components/charts/MarketChart"),
@@ -44,6 +45,8 @@ function App() {
     surebets,
     analytics,
     melhorSurebet,
+    filtros,
+    aplicarFiltros,
     loading,
     refreshing,
     error,
@@ -96,6 +99,11 @@ function App() {
             surebets={surebets}
           />
 
+          <FilterPanel
+            filtros={filtros}
+            onApply={aplicarFiltros}
+          />
+
           {loading && (
             <Loading texto="Carregando dados do BetScanner Pro..." />
           )}
@@ -115,7 +123,7 @@ function App() {
                 summary={analytics?.summary}
                 insights={insights}
               />
-              
+
               <AlertCenter surebets={surebets} />
 
               <div className="dashboard-intelligence-grid">

@@ -13,11 +13,21 @@ import websocketService from "../services/websocketService";
 
 const INTERVALO_ATUALIZACAO = 60_000;
 
+const FILTROS_INICIAIS = {
+  lucro: 0,
+  score: 0,
+  mercado: "",
+};
+
 export default function useDashboard() {
   const [dashboard, setDashboard] = useState({});
   const [jogos, setJogos] = useState([]);
   const [surebets, setSurebets] = useState([]);
   const [analytics, setAnalytics] = useState(null);
+
+  const [filtros, setFiltros] = useState(
+    FILTROS_INICIAIS,
+  );
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -42,7 +52,11 @@ export default function useDashboard() {
       ] = await Promise.all([
         obterDashboard(),
         listarJogos(),
-        listarSurebets(),
+        listarSurebets({
+          lucroMinimo: filtros.lucro,
+          scoreMinimo: filtros.score,
+          mercado: filtros.mercado,
+        }),
         obterAnalytics(),
       ]);
 
@@ -76,27 +90,43 @@ export default function useDashboard() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [filtros]);
+
+  const aplicarFiltros = useCallback(
+    (novosFiltros) => {
+      setFiltros({
+        lucro: Number(
+          novosFiltros?.lucro ?? 0,
+        ),
+        score: Number(
+          novosFiltros?.score ?? 0,
+        ),
+        mercado:
+          novosFiltros?.mercado?.trim() ?? "",
+      });
+    },
+    [],
+  );
 
   useEffect(() => {
-  const carregamentoInicial = window.setTimeout(
-    () => {
-      void carregar();
-    },
-    0,
-  );
+    const carregamentoInicial = window.setTimeout(
+      () => {
+        void carregar();
+      },
+      0,
+    );
 
-  const intervalo = window.setInterval(
-    () => {
-      void carregar();
-    },
-    INTERVALO_ATUALIZACAO,
-  );
+    const intervalo = window.setInterval(
+      () => {
+        void carregar();
+      },
+      INTERVALO_ATUALIZACAO,
+    );
 
-  return () => {
-    window.clearTimeout(carregamentoInicial);
-    window.clearInterval(intervalo);
-  };
+    return () => {
+      window.clearTimeout(carregamentoInicial);
+      window.clearInterval(intervalo);
+    };
   }, [carregar]);
 
   useEffect(() => {
@@ -141,7 +171,7 @@ export default function useDashboard() {
             evento.tipo,
           )
         ) {
-          carregar();
+          void carregar();
         }
       });
 
@@ -169,6 +199,9 @@ export default function useDashboard() {
     surebets,
     analytics,
     melhorSurebet,
+
+    filtros,
+    aplicarFiltros,
 
     loading,
     refreshing,
