@@ -81,3 +81,125 @@
   font-weight: 800;
   text-decoration: none;
 }
+.best-surebet-ai {
+  margin: 18px 0 22px;
+  padding: 18px;
+  border: 1px solid rgba(34, 197, 94, 0.18);
+  border-radius: 14px;
+  background:
+    linear-gradient(
+      145deg,
+      rgba(34, 197, 94, 0.08),
+      rgba(16, 28, 45, 0.78)
+    );
+}
+
+.best-surebet-ai__topo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.best-surebet-ai__topo small {
+  display: block;
+  color: #7f8da1;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.best-surebet-ai__topo strong {
+  display: block;
+  margin-top: 5px;
+  color: #f8fafc;
+  font-size: 32px;
+  line-height: 1;
+}
+
+.best-surebet-ai__topo strong span {
+  margin-left: 3px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.best-surebet-classificacao {
+  padding: 7px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+}
+
+.best-surebet-classificacao--success {
+  border: 1px solid rgba(34, 197, 94, 0.25);
+  background: rgba(34, 197, 94, 0.12);
+  color: #86efac;
+}
+
+.best-surebet-classificacao--primary {
+  border: 1px solid rgba(59, 130, 246, 0.25);
+  background: rgba(59, 130, 246, 0.12);
+  color: #93c5fd;
+}
+
+.best-surebet-classificacao--info {
+  border: 1px solid rgba(14, 165, 233, 0.25);
+  background: rgba(14, 165, 233, 0.12);
+  color: #7dd3fc;
+}
+
+.best-surebet-classificacao--warning {
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fbbf24;
+}
+
+.best-surebet-classificacao--danger {
+  border: 1px solid rgba(239, 68, 68, 0.25);
+  background: rgba(239, 68, 68, 0.12);
+  color: #fca5a5;
+}
+
+.best-surebet-stars {
+  margin-top: 14px;
+  color: #facc15;
+  font-size: 20px;
+  letter-spacing: 2px;
+}
+
+.best-surebet-score-bar {
+  overflow: hidden;
+  height: 8px;
+  margin-top: 12px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.12);
+}
+
+.best-surebet-score-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background:
+    linear-gradient(
+      90deg,
+      #22c55e,
+      #4ade80
+    );
+  box-shadow: 0 0 18px rgba(34, 197, 94, 0.35);
+  transition: width 500ms ease;
+}
+
+.best-surebet-ai__descricao {
+  margin: 14px 0 0;
+  color: #aeb9c8;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+@media (max-width: 620px) {
+  .best-surebet-ai__topo {
+    flex-direction: column;
+  }
+}

@@ -26,6 +26,15 @@ function formatarPercentual(valor) {
   });
 }
 
+function gerarEstrelas(quantidade) {
+  const total = Math.max(
+    1,
+    Math.min(5, Number(quantidade) || 1),
+  );
+
+  return "★".repeat(total) + "☆".repeat(5 - total);
+}
+
 export default function BestSurebet({ surebet }) {
   if (!surebet) {
     return (
@@ -57,6 +66,21 @@ export default function BestSurebet({ surebet }) {
     ),
   );
 
+  const score = Math.max(
+    0,
+    Math.min(
+      100,
+      Number(surebet.opportunity_score ?? 0),
+    ),
+  );
+
+  const classificacao = surebet.classificacao ?? {};
+
+  const estrelas =
+    classificacao.estrelas ??
+    surebet.estrelas ??
+    1;
+
   return (
     <section className="best-surebet">
       <div className="best-surebet-header">
@@ -65,6 +89,50 @@ export default function BestSurebet({ surebet }) {
         <span className="profit">
           +{formatarPercentual(surebet.lucro_percentual)}%
         </span>
+      </div>
+
+      <div className="best-surebet-ai">
+        <div className="best-surebet-ai__topo">
+          <div>
+            <small>Opportunity Score</small>
+
+            <strong>
+              {score}
+              <span>/100</span>
+            </strong>
+          </div>
+
+          <div
+            className={[
+              "best-surebet-classificacao",
+              `best-surebet-classificacao--${
+                classificacao.cor ?? "info"
+              }`,
+            ].join(" ")}
+          >
+            {classificacao.titulo ?? "Não classificada"}
+          </div>
+        </div>
+
+        <div className="best-surebet-stars">
+          {gerarEstrelas(estrelas)}
+        </div>
+
+        <div
+          className="best-surebet-score-bar"
+          aria-label={`Opportunity Score ${score} de 100`}
+        >
+          <span
+            style={{
+              width: `${score}%`,
+            }}
+          />
+        </div>
+
+        <p className="best-surebet-ai__descricao">
+          {classificacao.descricao ??
+            "Ainda não há análise inteligente disponível."}
+        </p>
       </div>
 
       <h2>
