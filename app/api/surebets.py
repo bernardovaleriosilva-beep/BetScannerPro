@@ -1,7 +1,10 @@
+from typing import Any
+
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.surebet import Surebet
+from app.services.intelligence import enriquecer_surebet
 from database.database import get_db
 
 
@@ -27,7 +30,7 @@ def listar_surebets(
         description="Quantidade máxima de registros retornados.",
     ),
     banco: Session = Depends(get_db),
-) -> list[dict]:
+) -> list[dict[str, Any]]:
     """
     Lista as oportunidades de surebet armazenadas.
 
@@ -55,53 +58,55 @@ def listar_surebets(
         .all()
     )
 
-    resultado: list[dict] = []
+    resultado: list[dict[str, Any]] = []
 
     for surebet in surebets:
         jogo = surebet.jogo
 
+        dados_surebet = {
+            "id": surebet.id,
+            "jogo_id": surebet.jogo_id,
+            "mandante": (
+                jogo.mandante
+                if jogo is not None
+                else None
+            ),
+            "visitante": (
+                jogo.visitante
+                if jogo is not None
+                else None
+            ),
+            "jogo": (
+                f"{jogo.mandante} x {jogo.visitante}"
+                if jogo is not None
+                else None
+            ),
+            "mercado": surebet.mercado,
+            "soma_probabilidades": (
+                surebet.soma_probabilidades
+            ),
+            "lucro_percentual": (
+                surebet.lucro_percentual
+            ),
+            "investimento_total": (
+                surebet.investimento_total
+            ),
+            "retorno_garantido": (
+                surebet.retorno_garantido
+            ),
+            "lucro_estimado": round(
+                surebet.retorno_garantido
+                - surebet.investimento_total,
+                2,
+            ),
+            "snapshot": surebet.snapshot,
+            "ativa": surebet.ativa,
+            "criada_em": surebet.criada_em,
+            "atualizada_em": surebet.atualizada_em,
+        }
+
         resultado.append(
-            {
-                "id": surebet.id,
-                "jogo_id": surebet.jogo_id,
-                "mandante": (
-                    jogo.mandante
-                    if jogo is not None
-                    else None
-                ),
-                "visitante": (
-                    jogo.visitante
-                    if jogo is not None
-                    else None
-                ),
-                "jogo": (
-                    f"{jogo.mandante} x {jogo.visitante}"
-                    if jogo is not None
-                    else None
-                ),
-                "mercado": surebet.mercado,
-                "soma_probabilidades": (
-                    surebet.soma_probabilidades
-                ),
-                "lucro_percentual": (
-                    surebet.lucro_percentual
-                ),
-                "investimento_total": (
-                    surebet.investimento_total
-                ),
-                "retorno_garantido": (
-                    surebet.retorno_garantido
-                ),
-                "lucro_estimado": round(
-                    surebet.retorno_garantido
-                    - surebet.investimento_total,
-                    2,
-                ),
-                "snapshot": surebet.snapshot,
-                "ativa": surebet.ativa,
-                "criada_em": surebet.criada_em,
-                "atualizada_em": surebet.atualizada_em,
-            }
+            enriquecer_surebet(dados_surebet)
         )
 
     return resultado

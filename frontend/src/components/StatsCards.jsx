@@ -1,3 +1,39 @@
+const cards = [
+  {
+    key: "jogos",
+    icon: "⚽",
+    title: "Jogos Monitorados",
+    subtitle: "Em acompanhamento",
+    value: (dashboard, jogos) =>
+      dashboard.jogos ?? jogos.length,
+  },
+  {
+    key: "odds",
+    icon: "📈",
+    title: "Odds Armazenadas",
+    subtitle: "Base atual",
+    value: (dashboard) =>
+      dashboard.odds ?? 0,
+  },
+  {
+    key: "surebets",
+    icon: "💰",
+    title: "Surebets Ativas",
+    subtitle: "Oportunidades",
+    value: (dashboard, _, surebets) =>
+      dashboard.surebets_ativas ??
+      surebets.length,
+  },
+  {
+    key: "fontes",
+    icon: "🏢",
+    title: "Fontes Aprovadas",
+    subtitle: "Casas monitoradas",
+    value: (dashboard) =>
+      dashboard.fontes_aprovadas ?? 0,
+  },
+];
+
 export default function StatsCards({
   dashboard,
   jogos,
@@ -5,38 +41,37 @@ export default function StatsCards({
 }) {
   return (
     <section className="cards">
-      <article className="card">
-        <span>Jogos monitorados</span>
+      {cards.map((card) => (
+        <article
+          key={card.key}
+          className="card card-premium"
+        >
+          <div className="card-premium__header">
+            <div className="card-premium__icon">
+              {card.icon}
+            </div>
 
-        <strong>
-          {dashboard.jogos ?? jogos.length}
-        </strong>
-      </article>
+            <div>
+              <small>{card.subtitle}</small>
+              <span>{card.title}</span>
+            </div>
+          </div>
 
-      <article className="card">
-        <span>Odds armazenadas</span>
+          <strong>
+            {card.value(
+              dashboard,
+              jogos,
+              surebets,
+            )}
+          </strong>
 
-        <strong>
-          {dashboard.odds ?? 0}
-        </strong>
-      </article>
-
-      <article className="card">
-        <span>Surebets ativas</span>
-
-        <strong>
-          {dashboard.surebets_ativas ??
-            surebets.length}
-        </strong>
-      </article>
-
-      <article className="card">
-        <span>Fontes aprovadas</span>
-
-        <strong>
-          {dashboard.fontes_aprovadas ?? 0}
-        </strong>
-      </article>
+          <div className="card-premium__footer">
+            <span className="card-premium__live">
+              ● Atualização em tempo real
+            </span>
+          </div>
+        </article>
+      ))}
     </section>
   );
 }

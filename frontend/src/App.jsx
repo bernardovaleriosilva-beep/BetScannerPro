@@ -1,9 +1,10 @@
+import { Suspense, lazy } from "react";
+
 import "./App.css";
 
-import HouseChart from "./components/charts/HouseChart";
-import MarketChart from "./components/charts/MarketChart";
 import ActivityFeed from "./components/dashboard/ActivityFeed";
 import BestSurebet from "./components/dashboard/BestSurebet";
+import ExecutiveSummary from "./components/dashboard/ExecutiveSummary";
 import InsightCards from "./components/dashboard/InsightCards";
 import RecentActivity from "./components/dashboard/RecentActivity";
 import StatusBar from "./components/dashboard/StatusBar";
@@ -14,18 +15,25 @@ import Loading from "./components/Loading";
 import Sidebar from "./components/Sidebar";
 import StatsCards from "./components/StatsCards";
 import SurebetsList from "./components/SurebetsList";
+import { useSystemStatus } from "./context/SystemStatusContext";
 import useDashboard from "./hooks/useDashboard";
 import useRealtimeNotifications from "./hooks/useRealtimeNotifications";
-import ToastContainer from "./ui/ToastContainer";
-import { useSystemStatus } from "./context/SystemStatusContext";
 import useRealtimeStatus from "./hooks/useRealtimeStatus";
+import ToastContainer from "./ui/ToastContainer";
+
+const MarketChart = lazy(() =>
+  import("./components/charts/MarketChart"),
+);
+
+const HouseChart = lazy(() =>
+  import("./components/charts/HouseChart"),
+);
 
 function App() {
   useRealtimeNotifications();
-  useRealtimeNotifications();
   useRealtimeStatus();
 
-const { status } = useSystemStatus();
+  const { status } = useSystemStatus();
 
   const {
     dashboard,
@@ -39,12 +47,22 @@ const { status } = useSystemStatus();
     atualizar,
   } = useDashboard();
 
-
-
   const mercados = Array.isArray(
     analytics?.mercados,
   )
     ? analytics.mercados
+    : [];
+
+  const casas = Array.isArray(
+    analytics?.casas,
+  )
+    ? analytics.casas
+    : [];
+
+  const insights = Array.isArray(
+    analytics?.insights,
+  )
+    ? analytics.insights
     : [];
 
   return (
@@ -75,8 +93,6 @@ const { status } = useSystemStatus();
             surebets={surebets}
           />
 
-          <InsightCards analytics={analytics} />
-
           {loading && (
             <Loading texto="Carregando dados do BetScanner Pro..." />
           )}
@@ -90,10 +106,15 @@ const { status } = useSystemStatus();
 
           {!loading && !error && (
             <>
+              <InsightCards analytics={analytics} />
+
+              <ExecutiveSummary
+                summary={analytics?.summary}
+                insights={insights}
+              />
+
               <div className="dashboard-intelligence-grid">
-                <BestSurebet
-                  surebet={melhorSurebet}
-                />
+                <BestSurebet surebet={melhorSurebet} />
 
                 <RecentActivity
                   ultimaAtualizacao={
@@ -108,20 +129,30 @@ const { status } = useSystemStatus();
                 />
               </div>
 
-              <div className="analytics-grid">
-                <MarketChart data={mercados} />
+              <Suspense
+                fallback={
+                  <div className="analytics-grid">
+                    <div className="card">
+                      Carregando gráfico...
+                    </div>
 
-                <HouseChart
-                  data={analytics?.casas ?? []}
-                />
-              </div>
+                    <div className="card">
+                      Carregando gráfico...
+                    </div>
+                  </div>
+                }
+              >
+                <div className="analytics-grid">
+                  <MarketChart data={mercados} />
+
+                  <HouseChart data={casas} />
+                </div>
+              </Suspense>
 
               <ActivityFeed />
 
               <div id="surebets-ativas">
-                <SurebetsList
-                  surebets={surebets}
-                />
+                <SurebetsList surebets={surebets} />
               </div>
 
               <JogosTable jogos={jogos} />

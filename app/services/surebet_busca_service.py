@@ -4,6 +4,12 @@ from sqlalchemy.orm import Session
 
 from app.models.bookmaker_fonte import BookmakerFonte
 from app.models.odd import Odd
+from app.services.intelligence_service import (
+    enriquecer_surebet,
+)
+surebets.append(
+    enriquecer_surebet(oportunidade)
+)
 
 
 @dataclass
