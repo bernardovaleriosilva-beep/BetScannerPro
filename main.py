@@ -18,7 +18,7 @@ from app.api.surebets import router as surebets_router
 from app.services.analytics_service import obter_analytics
 from app.services.websocket_manager import websocket_manager
 from database.database import get_db
-
+from app.api.odds import router as odds_router
 
 class EventoSistema(BaseModel):
     tipo: str = Field(
@@ -51,6 +51,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(odds_router)
 app.include_router(dashboard_router)
 app.include_router(jogos_router)
 app.include_router(surebets_router)
