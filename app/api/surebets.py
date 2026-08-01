@@ -23,19 +23,40 @@ def listar_surebets(
             "as oportunidades ativas."
         ),
     ),
+    lucro_minimo: float = Query(
+        default=0.0,
+        ge=0,
+        description="Lucro mínimo em porcentagem.",
+    ),
+    score_minimo: int = Query(
+        default=0,
+        ge=0,
+        le=100,
+        description="Opportunity Score mínimo.",
+    ),
+    mercado: str | None = Query(
+        default=None,
+        description="Filtra pelo mercado, por exemplo: h2h.",
+    ),
     limite: int = Query(
         default=100,
         ge=1,
         le=500,
-        description="Quantidade máxima de registros retornados.",
+        description=(
+            "Quantidade máxima de registros retornados."
+        ),
     ),
     banco: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
     """
     Lista as oportunidades de surebet armazenadas.
 
-    Por padrão, retorna apenas as oportunidades ativas,
-    ordenadas pelo maior lucro percentual.
+    Permite filtrar por:
+    - somente oportunidades ativas;
+    - lucro mínimo;
+    - Opportunity Score mínimo;
+    - mercado;
+    - limite de registros.
     """
 
     consulta = (
@@ -47,6 +68,19 @@ def listar_surebets(
         consulta = consulta.filter(
             Surebet.ativa.is_(True)
         )
+
+    if lucro_minimo > 0:
+        consulta = consulta.filter(
+            Surebet.lucro_percentual >= lucro_minimo
+        )
+
+    if mercado:
+        mercado_normalizado = mercado.strip().lower()
+
+        if mercado_normalizado:
+            consulta = consulta.filter(
+                Surebet.mercado == mercado_normalizado
+            )
 
     surebets = (
         consulta
@@ -105,8 +139,18 @@ def listar_surebets(
             "atualizada_em": surebet.atualizada_em,
         }
 
-        resultado.append(
-            enriquecer_surebet(dados_surebet)
+        surebet_enriquecida = enriquecer_surebet(
+            dados_surebet
         )
+
+        if (
+            score_minimo > 0
+            and surebet_enriquecida[
+                "opportunity_score"
+            ] < score_minimo
+        ):
+            continue
+
+        resultado.append(surebet_enriquecida)
 
     return resultado

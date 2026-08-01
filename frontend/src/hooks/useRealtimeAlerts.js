@@ -1,37 +1,62 @@
 import { useEffect } from "react";
 
-import { useNotifications } from "../context/NotificationContext";
+import { useNotification } from "../context/NotificationContext";
+import websocketService from "../services/websocketService";
 
-const WS_URL = "ws://127.0.0.1:8000/ws";
+function formatarPercentual(valor) {
+  const numero = Number(valor);
+
+  if (!Number.isFinite(numero)) {
+    return "0,00";
+  }
+
+  return numero.toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
 
 export default function useRealtimeAlerts() {
-  const { adicionarNotificacao } = useNotifications();
+  const { addNotification } = useNotification();
 
   useEffect(() => {
-    const ws = new WebSocket(WS_URL);
+    websocketService.connect();
 
-    ws.onmessage = (evento) => {
-      try {
-        const mensagem = JSON.parse(evento.data);
-
-        if (mensagem.tipo !== "alerta") {
+    const unsubscribe =
+      websocketService.subscribe((evento) => {
+        if (
+          evento?.tipo !== "nova_surebet" &&
+          evento?.tipo !== "surebet_atualizada" &&
+          evento?.tipo !== "alerta"
+        ) {
           return;
         }
 
-        const alerta = mensagem.dados;
+        const dados = evento.dados ?? evento;
 
-        adicionarNotificacao({
-          tipo: "success",
-          titulo: "Nova oportunidade",
-          mensagem: `${alerta.jogo} • +${alerta.lucro_percentual}%`,
+        const alertas = Array.isArray(dados.alertas)
+          ? dados.alertas
+          : [];
+
+        if (alertas.length === 0) {
+          return;
+        }
+
+        const lucro = formatarPercentual(
+          dados.lucro_percentual,
+        );
+
+        addNotification({
+          type: "success",
+          title:
+            evento.tipo === "surebet_atualizada"
+              ? "Alertas da surebet atualizada"
+              : "Nova oportunidade inteligente",
+          message: `${alertas.join(" • ")} • +${lucro}%`,
+          duration: 7000,
         });
-      } catch (erro) {
-        console.error("Erro ao processar alerta:", erro);
-      }
-    };
+      });
 
-    return () => {
-      ws.close();
-    };
-  }, [adicionarNotificacao]);
+    return unsubscribe;
+  }, [addNotification]);
 }

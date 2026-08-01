@@ -1,0 +1,47 @@
+.filter-panel{
+    margin:24px 0;
+    padding:22px;
+    border-radius:16px;
+    background:#111827;
+}
+
+.filter-header{
+    margin-bottom:20px;
+}
+
+.filter-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:20px;
+}
+
+.filter-grid label{
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    color:white;
+}
+
+.filter-grid input,
+.filter-grid select{
+    padding:10px;
+    border-radius:10px;
+}
+
+.filter-actions{
+    margin-top:20px;
+    display:flex;
+    gap:12px;
+}
+
+.filter-actions button{
+    padding:12px 22px;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+}
+
+.secondary{
+    background:#374151;
+    color:white;
+}
