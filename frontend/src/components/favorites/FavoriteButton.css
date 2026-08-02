@@ -1,0 +1,31 @@
+.favorite-button{
+    width:40px;
+    height:40px;
+
+    border:none;
+    border-radius:50%;
+
+    cursor:pointer;
+
+    font-size:22px;
+
+    transition:.25s;
+
+    background:#1f2937;
+
+    color:#94a3b8;
+}
+
+.favorite-button:hover{
+    transform:scale(1.08);
+}
+
+.favorite-button--active{
+
+    color:#facc15;
+
+    background:#312e0d;
+
+    box-shadow:0 0 14px rgba(250,204,21,.35);
+
+}

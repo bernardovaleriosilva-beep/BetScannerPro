@@ -1,3 +1,13 @@
+import {
+  Activity,
+  Clock3,
+  RefreshCw,
+  ShieldCheck,
+  Target,
+} from "lucide-react";
+
+import Button from "../ui/Button";
+
 export default function Header({
   dashboard,
   atualizando,
@@ -22,6 +32,7 @@ export default function Header({
       <div className="header-dashboard__conteudo">
         <div className="header-dashboard__titulo">
           <span className="header-tag">
+            <Activity size={14} />
             Painel Operacional
           </span>
 
@@ -29,7 +40,12 @@ export default function Header({
             <h1>Dashboard</h1>
 
             <span className="header-dashboard__live">
-              Live
+              <span
+                className="header-dashboard__live-dot"
+                aria-hidden="true"
+              />
+
+              Ao vivo
             </span>
           </div>
 
@@ -38,58 +54,92 @@ export default function Header({
             em tempo real.
           </p>
 
-          <small className="header-dashboard__atualizacao">
-            Última atualização:{" "}
-            <strong>
-              {formatarData(
-                dashboard.ultima_atualizacao,
-              )}
-            </strong>
-          </small>
+          <div className="header-dashboard__atualizacao">
+            <Clock3 size={15} />
+
+            <span>
+              Última atualização:{" "}
+              <strong>
+                {formatarData(
+                  dashboard?.ultima_atualizacao,
+                )}
+              </strong>
+            </span>
+          </div>
         </div>
 
         <div className="header-status">
           <div className="status-box status-box--api">
-            <span className="status-indicador online" />
+            <div className="status-box__icone">
+              <ShieldCheck size={19} />
+            </div>
 
             <div>
               <small>Serviço</small>
               <strong>API Online</strong>
             </div>
+
+            <span
+              className="status-indicador online"
+              aria-label="API online"
+            />
           </div>
 
           <div className="status-box">
+            <div className="status-box__icone">
+              <Activity size={19} />
+            </div>
+
             <div>
               <small>Monitorados</small>
+
               <strong>
-                {dashboard.jogos ?? 0} jogos
+                {dashboard?.jogos ?? 0} jogos
               </strong>
             </div>
           </div>
 
           <div className="status-box">
+            <div className="status-box__icone">
+              <Target size={19} />
+            </div>
+
             <div>
               <small>Oportunidades</small>
+
               <strong>
-                {dashboard.surebets_ativas ?? 0} surebet(s)
+                {dashboard?.surebets_ativas ?? 0}{" "}
+                {dashboard?.surebets_ativas === 1
+                  ? "surebet"
+                  : "surebets"}
               </strong>
             </div>
           </div>
 
-          <button
+          <Button
             type="button"
-            className="botao-atualizar"
+            className="header-dashboard__refresh"
             onClick={onAtualizar}
             disabled={atualizando}
+            aria-label={
+              atualizando
+                ? "Atualizando dashboard"
+                : "Atualizar dashboard"
+            }
           >
-            <span aria-hidden="true">
-              {atualizando ? "⟳" : "↻"}
-            </span>
+            <RefreshCw
+              size={18}
+              className={
+                atualizando
+                  ? "header-dashboard__refresh-icon--loading"
+                  : ""
+              }
+            />
 
             {atualizando
               ? "Atualizando..."
               : "Atualizar agora"}
-          </button>
+          </Button>
         </div>
       </div>
     </header>

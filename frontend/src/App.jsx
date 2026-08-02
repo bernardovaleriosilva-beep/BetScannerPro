@@ -3,6 +3,7 @@ import { Suspense, lazy } from "react";
 import "./App.css";
 
 import AlertCenter from "./components/alerts/AlertCenter";
+import CommandCenter from "./components/command/CommandCenter";
 import ActivityFeed from "./components/dashboard/ActivityFeed";
 import BestSurebet from "./components/dashboard/BestSurebet";
 import ExecutiveSummary from "./components/dashboard/ExecutiveSummary";
@@ -10,10 +11,10 @@ import InsightCards from "./components/dashboard/InsightCards";
 import RecentActivity from "./components/dashboard/RecentActivity";
 import StatusBar from "./components/dashboard/StatusBar";
 import ErrorMessage from "./components/ErrorMessage";
+import FavoritesPanel from "./components/favorites/FavoritesPanel";
 import FilterPanel from "./components/filters/FilterPanel";
 import Header from "./components/Header";
 import JogosTable from "./components/JogosTable";
-import Loading from "./components/Loading";
 import Sidebar from "./components/Sidebar";
 import StatsCards from "./components/StatsCards";
 import SurebetsList from "./components/SurebetsList";
@@ -22,6 +23,7 @@ import useDashboard from "./hooks/useDashboard";
 import useRealtimeAlerts from "./hooks/useRealtimeAlerts";
 import useRealtimeNotifications from "./hooks/useRealtimeNotifications";
 import useRealtimeStatus from "./hooks/useRealtimeStatus";
+import Skeleton from "./ui/Skeleton/Skeleton";
 import ToastContainer from "./ui/ToastContainer";
 
 const MarketChart = lazy(() =>
@@ -31,6 +33,52 @@ const MarketChart = lazy(() =>
 const HouseChart = lazy(() =>
   import("./components/charts/HouseChart"),
 );
+
+function DashboardSkeleton() {
+  return (
+    <div
+      className="dashboard-skeleton"
+      aria-label="Carregando dados do dashboard"
+      aria-busy="true"
+    >
+      <Skeleton height="210px" />
+
+      <div className="dashboard-skeleton__stats">
+        <Skeleton height="170px" />
+        <Skeleton height="170px" />
+        <Skeleton height="170px" />
+        <Skeleton height="170px" />
+      </div>
+
+      <Skeleton height="150px" />
+
+      <div className="dashboard-skeleton__wide-grid">
+        <Skeleton height="230px" />
+        <Skeleton height="230px" />
+      </div>
+
+      <div className="dashboard-skeleton__wide-grid">
+        <Skeleton height="330px" />
+        <Skeleton height="330px" />
+      </div>
+
+      <Skeleton height="280px" />
+    </div>
+  );
+}
+
+function ChartsSkeleton() {
+  return (
+    <div
+      className="analytics-grid"
+      aria-label="Carregando gráficos"
+      aria-busy="true"
+    >
+      <Skeleton height="330px" />
+      <Skeleton height="330px" />
+    </div>
+  );
+}
 
 function App() {
   useRealtimeNotifications();
@@ -93,22 +141,7 @@ function App() {
             websocketOnline={status.websocket}
           />
 
-          <StatsCards
-            dashboard={dashboard}
-            jogos={jogos}
-            surebets={surebets}
-          />
-
-          <FilterPanel
-            filtros={filtros}
-            onApply={aplicarFiltros}
-            refreshing={refreshing}
-            totalResultados={surebets.length}
-          />
-
-          {loading && (
-            <Loading texto="Carregando dados do BetScanner Pro..." />
-          )}
+          {loading && <DashboardSkeleton />}
 
           {!loading && error && (
             <ErrorMessage
@@ -119,6 +152,24 @@ function App() {
 
           {!loading && !error && (
             <>
+              <CommandCenter
+                dashboard={dashboard}
+                melhorSurebet={melhorSurebet}
+              />
+
+              <StatsCards
+                dashboard={dashboard}
+                jogos={jogos}
+                surebets={surebets}
+              />
+
+              <FilterPanel
+                filtros={filtros}
+                onApply={aplicarFiltros}
+                refreshing={refreshing}
+                totalResultados={surebets.length}
+              />
+
               <InsightCards analytics={analytics} />
 
               <ExecutiveSummary
@@ -127,6 +178,8 @@ function App() {
               />
 
               <AlertCenter surebets={surebets} />
+
+              <FavoritesPanel />
 
               <div className="dashboard-intelligence-grid">
                 <BestSurebet surebet={melhorSurebet} />
@@ -144,19 +197,7 @@ function App() {
                 />
               </div>
 
-              <Suspense
-                fallback={
-                  <div className="analytics-grid">
-                    <div className="card">
-                      Carregando gráfico...
-                    </div>
-
-                    <div className="card">
-                      Carregando gráfico...
-                    </div>
-                  </div>
-                }
-              >
+              <Suspense fallback={<ChartsSkeleton />}>
                 <div className="analytics-grid">
                   <MarketChart data={mercados} />
 

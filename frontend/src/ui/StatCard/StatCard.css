@@ -1,0 +1,67 @@
+.stat-card{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:18px;
+
+    min-height:170px;
+
+}
+
+.stat-top{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:12px;
+
+}
+
+.stat-icon{
+
+    width:42px;
+
+    height:42px;
+
+    border-radius:12px;
+
+    display:flex;
+
+    justify-content:center;
+
+    align-items:center;
+
+    color:white;
+
+    font-size:20px;
+
+}
+
+.stat-title{
+
+    color:#94A3B8;
+
+    font-size:14px;
+
+}
+
+.stat-value{
+
+    font-size:36px;
+
+    font-weight:700;
+
+    color:#F8FAFC;
+
+}
+
+.stat-subtitle{
+
+    color:#22C55E;
+
+    font-size:14px;
+
+}

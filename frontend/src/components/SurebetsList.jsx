@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import FavoriteButton from "./favorites/FavoriteButton";
 import OddHistoryPanel from "./odds/OddHistoryPanel";
 import Drawer from "../ui/Drawer";
 
@@ -177,18 +178,35 @@ export default function SurebetsList({ surebets }) {
                       </h3>
                     </div>
 
-                    <span className="lucro">
-                      +
-                      {formatarNumero(
-                        surebet.lucro_percentual,
-                      )}
-                      %
-                    </span>
+                    <div className="oportunidade-acoes">
+                      <span className="lucro">
+                        +
+                        {formatarNumero(
+                          surebet.lucro_percentual,
+                        )}
+                        %
+                      </span>
+
+                      <FavoriteButton
+                        id={surebet.id}
+                         dados={{
+                          jogo:
+                           surebet.jogo ??
+                           `${surebet.mandante} x ${surebet.visitante}`,
+                           mercado: surebet.mercado,
+                           lucro_percentual:
+                          surebet.lucro_percentual,
+                        opportunity_score:
+                        surebet.opportunity_score,
+                        }}
+                       />
+                    </div>
                   </div>
 
                   <div className="resumo-financeiro">
                     <span>
                       <small>Investimento</small>
+
                       <strong>
                         {formatarMoeda(
                           surebet.investimento_total,
@@ -198,6 +216,7 @@ export default function SurebetsList({ surebets }) {
 
                     <span>
                       <small>Retorno garantido</small>
+
                       <strong>
                         {formatarMoeda(
                           surebet.retorno_garantido,
@@ -207,6 +226,7 @@ export default function SurebetsList({ surebets }) {
 
                     <span>
                       <small>Lucro estimado</small>
+
                       <strong>
                         {formatarMoeda(
                           surebet.lucro_estimado,

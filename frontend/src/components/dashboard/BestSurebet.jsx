@@ -1,3 +1,16 @@
+import {
+  ArrowRight,
+  BrainCircuit,
+  Building2,
+  ChartNoAxesCombined,
+  CircleDollarSign,
+  Gauge,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  TriangleAlert,
+} from "lucide-react";
+
 import "./BestSurebet.css";
 
 function formatarMoeda(valor) {
@@ -26,75 +39,281 @@ function formatarPercentual(valor) {
   });
 }
 
-function gerarEstrelas(quantidade) {
-  const total = Math.max(
-    1,
-    Math.min(5, Number(quantidade) || 1),
-  );
+function limitarNumero(valor, minimo, maximo) {
+  const numero = Number(valor);
 
-  return "★".repeat(total) + "☆".repeat(5 - total);
+  if (!Number.isFinite(numero)) {
+    return minimo;
+  }
+
+  return Math.max(
+    minimo,
+    Math.min(maximo, numero),
+  );
 }
 
-export default function BestSurebet({ surebet }) {
+function obterNivelConfianca(score) {
+  if (score >= 90) {
+    return {
+      titulo: "Muito alta",
+      descricao:
+        "Oportunidade com excelente pontuação e forte relação entre lucro e retorno.",
+      variante: "success",
+    };
+  }
+
+  if (score >= 75) {
+    return {
+      titulo: "Alta",
+      descricao:
+        "Oportunidade bem classificada, com indicadores favoráveis.",
+      variante: "good",
+    };
+  }
+
+  if (score >= 50) {
+    return {
+      titulo: "Moderada",
+      descricao:
+        "Oportunidade válida, mas exige atenção às oscilações das odds.",
+      variante: "warning",
+    };
+  }
+
+  return {
+    titulo: "Baixa",
+    descricao:
+      "Oportunidade com pontuação reduzida e maior necessidade de verificação.",
+    variante: "danger",
+  };
+}
+
+function obterNivelRisco({
+  score,
+  lucroPercentual,
+  quantidadeCasas,
+}) {
+  if (
+    score >= 85 &&
+    lucroPercentual >= 2 &&
+    quantidadeCasas >= 2
+  ) {
+    return {
+      titulo: "Baixo",
+      descricao:
+        "Boa pontuação, lucro relevante e distribuição entre múltiplas casas.",
+      variante: "success",
+    };
+  }
+
+  if (
+    score >= 60 &&
+    quantidadeCasas >= 2
+  ) {
+    return {
+      titulo: "Moderado",
+      descricao:
+        "A oportunidade é interessante, mas as odds devem ser confirmadas antes da entrada.",
+      variante: "warning",
+    };
+  }
+
+  return {
+    titulo: "Elevado",
+    descricao:
+      "Recomenda-se revisar disponibilidade, limites e atualização das odds.",
+    variante: "danger",
+  };
+}
+
+function obterRecomendacao({
+  score,
+  lucroPercentual,
+}) {
+  if (
+    score >= 90 &&
+    lucroPercentual >= 3
+  ) {
+    return {
+      titulo: "Prioridade alta",
+      descricao:
+        "A oportunidade reúne score elevado e margem de lucro relevante.",
+      variante: "success",
+    };
+  }
+
+  if (score >= 70) {
+    return {
+      titulo: "Analisar agora",
+      descricao:
+        "A oportunidade apresenta bons indicadores, mas requer confirmação das odds.",
+      variante: "good",
+    };
+  }
+
+  if (score >= 50) {
+    return {
+      titulo: "Acompanhar",
+      descricao:
+        "Mantenha a oportunidade sob observação antes de decidir.",
+      variante: "warning",
+    };
+  }
+
+  return {
+    titulo: "Revisar com cautela",
+    descricao:
+      "Os indicadores atuais não justificam prioridade elevada.",
+    variante: "danger",
+  };
+}
+
+export default function BestSurebet({
+  surebet,
+}) {
   if (!surebet) {
     return (
       <section className="best-surebet">
         <div className="best-surebet-header">
-          <span>⭐ Melhor oportunidade</span>
+          <div className="best-surebet-header__title">
+            <Sparkles size={17} />
+
+            <span>Melhor oportunidade</span>
+          </div>
         </div>
 
         <div className="best-surebet-empty">
-          Nenhuma surebet ativa neste momento.
+          <Target size={30} />
+
+          <strong>
+            Nenhuma surebet ativa
+          </strong>
+
+          <p>
+            O scanner continua monitorando os mercados
+            em tempo real.
+          </p>
         </div>
       </section>
     );
   }
 
+  const lucroPercentual = limitarNumero(
+    surebet.lucro_percentual,
+    0,
+    100,
+  );
+
   const lucroEstimado =
     surebet.lucro_estimado ??
-    Number(surebet.retorno_garantido ?? 0) -
-      Number(surebet.investimento_total ?? 0);
+    Number(
+      surebet.retorno_garantido ?? 0,
+    ) -
+      Number(
+        surebet.investimento_total ?? 0,
+      );
+
+  const apostas = Array.isArray(
+    surebet.snapshot,
+  )
+    ? surebet.snapshot
+    : [];
 
   const casas = Array.from(
     new Set(
-      (Array.isArray(surebet.snapshot)
-        ? surebet.snapshot
-        : []
-      )
+      apostas
         .map((aposta) => aposta.casa)
         .filter(Boolean),
     ),
   );
 
-  const score = Math.max(
+  const score = limitarNumero(
+    surebet.opportunity_score,
     0,
-    Math.min(
-      100,
-      Number(surebet.opportunity_score ?? 0),
-    ),
+    100,
   );
 
-  const classificacao = surebet.classificacao ?? {};
+  const classificacao =
+    surebet.classificacao ?? {};
 
-  const estrelas =
+  const estrelas = limitarNumero(
     classificacao.estrelas ??
-    surebet.estrelas ??
-    1;
+      surebet.estrelas ??
+      Math.round(score / 20),
+    1,
+    5,
+  );
+
+  const confianca =
+    obterNivelConfianca(score);
+
+  const risco = obterNivelRisco({
+    score,
+    lucroPercentual,
+    quantidadeCasas: casas.length,
+  });
+
+  const recomendacao =
+    obterRecomendacao({
+      score,
+      lucroPercentual,
+    });
+
+  const jogo =
+    surebet.jogo ??
+    `${surebet.mandante ?? "Mandante"} x ${
+      surebet.visitante ?? "Visitante"
+    }`;
 
   return (
     <section className="best-surebet">
       <div className="best-surebet-header">
-        <span>⭐ Melhor oportunidade</span>
+        <div className="best-surebet-header__title">
+          <Sparkles size={17} />
 
-        <span className="profit">
-          +{formatarPercentual(surebet.lucro_percentual)}%
+          <span>Melhor oportunidade</span>
+        </div>
+
+        <span className="best-surebet-profit">
+          +
+          {formatarPercentual(
+            lucroPercentual,
+          )}
+          %
         </span>
       </div>
 
-      <div className="best-surebet-ai">
-        <div className="best-surebet-ai__topo">
+      <div className="best-surebet-game">
+        <div>
+          <span className="best-surebet-game__market">
+            <ChartNoAxesCombined size={14} />
+
+            {surebet.mercado ??
+              "Mercado não informado"}
+          </span>
+
+          <h2>{jogo}</h2>
+        </div>
+
+        <div
+          className={[
+            "best-surebet-classification",
+            `best-surebet-classification--${
+              classificacao.cor ?? "info"
+            }`,
+          ].join(" ")}
+        >
+          {classificacao.titulo ??
+            "Não classificada"}
+        </div>
+      </div>
+
+      <div className="best-surebet-score">
+        <div className="best-surebet-score__header">
           <div>
-            <small>Opportunity Score</small>
+            <small>
+              Opportunity Score
+            </small>
 
             <strong>
               {score}
@@ -103,24 +322,34 @@ export default function BestSurebet({ surebet }) {
           </div>
 
           <div
-            className={[
-              "best-surebet-classificacao",
-              `best-surebet-classificacao--${
-                classificacao.cor ?? "info"
-              }`,
-            ].join(" ")}
+            className="best-surebet-stars"
+            aria-label={`${estrelas} de 5 estrelas`}
           >
-            {classificacao.titulo ?? "Não classificada"}
+            {Array.from(
+              { length: 5 },
+              (_, index) => (
+                <span
+                  key={index}
+                  className={
+                    index < estrelas
+                      ? "best-surebet-star best-surebet-star--active"
+                      : "best-surebet-star"
+                  }
+                >
+                  ★
+                </span>
+              ),
+            )}
           </div>
-        </div>
-
-        <div className="best-surebet-stars">
-          {gerarEstrelas(estrelas)}
         </div>
 
         <div
           className="best-surebet-score-bar"
+          role="progressbar"
           aria-label={`Opportunity Score ${score} de 100`}
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow={score}
         >
           <span
             style={{
@@ -129,48 +358,128 @@ export default function BestSurebet({ surebet }) {
           />
         </div>
 
-        <p className="best-surebet-ai__descricao">
+        <p>
           {classificacao.descricao ??
-            "Ainda não há análise inteligente disponível."}
+            confianca.descricao}
         </p>
       </div>
 
-      <h2>
-        {surebet.jogo ??
-          `${surebet.mandante ?? "Mandante"} x ${
-            surebet.visitante ?? "Visitante"
-          }`}
-      </h2>
+      <div className="best-surebet-analysis-grid">
+        <article
+          className={`best-surebet-analysis best-surebet-analysis--${confianca.variante}`}
+        >
+          <span className="best-surebet-analysis__icon">
+            <ShieldCheck size={19} />
+          </span>
 
-      <p className="market">
-        Mercado: {surebet.mercado ?? "Não informado"}
-      </p>
+          <div>
+            <small>Confiança</small>
+            <strong>
+              {confianca.titulo}
+            </strong>
+          </div>
+        </article>
 
-      <div className="financial">
-        <div>
-          <small>Investimento</small>
+        <article
+          className={`best-surebet-analysis best-surebet-analysis--${risco.variante}`}
+        >
+          <span className="best-surebet-analysis__icon">
+            <TriangleAlert size={19} />
+          </span>
+
+          <div>
+            <small>Risco operacional</small>
+            <strong>{risco.titulo}</strong>
+          </div>
+        </article>
+
+        <article
+          className={`best-surebet-analysis best-surebet-analysis--${recomendacao.variante}`}
+        >
+          <span className="best-surebet-analysis__icon">
+            <BrainCircuit size={19} />
+          </span>
+
+          <div>
+            <small>Recomendação</small>
+            <strong>
+              {recomendacao.titulo}
+            </strong>
+          </div>
+        </article>
+      </div>
+
+      <div className="best-surebet-financial">
+        <article>
+          <span>
+            <CircleDollarSign size={17} />
+            Investimento
+          </span>
+
           <strong>
-            {formatarMoeda(surebet.investimento_total)}
+            {formatarMoeda(
+              surebet.investimento_total,
+            )}
           </strong>
+        </article>
+
+        <article>
+          <span>
+            <Gauge size={17} />
+            Retorno garantido
+          </span>
+
+          <strong>
+            {formatarMoeda(
+              surebet.retorno_garantido,
+            )}
+          </strong>
+        </article>
+
+        <article>
+          <span>
+            <Target size={17} />
+            Lucro estimado
+          </span>
+
+          <strong>
+            {formatarMoeda(
+              lucroEstimado,
+            )}
+          </strong>
+        </article>
+      </div>
+
+      <div className="best-surebet-intelligence">
+        <div className="best-surebet-intelligence__icon">
+          <BrainCircuit size={21} />
         </div>
 
         <div>
-          <small>Retorno garantido</small>
           <strong>
-            {formatarMoeda(surebet.retorno_garantido)}
+            Análise da oportunidade
           </strong>
-        </div>
 
-        <div>
-          <small>Lucro estimado</small>
-          <strong>{formatarMoeda(lucroEstimado)}</strong>
+          <p>
+            {recomendacao.descricao}{" "}
+            {risco.descricao}
+          </p>
         </div>
       </div>
 
       {casas.length > 0 && (
-        <div className="best-surebet-casas">
-          <small>Casas utilizadas</small>
-          <strong>{casas.join(" • ")}</strong>
+        <div className="best-surebet-houses">
+          <div>
+            <Building2 size={17} />
+
+            <small>
+              Casas utilizadas
+            </small>
+          </div>
+
+          <strong>
+            {casas.join(" • ")}
+          </strong>
         </div>
       )}
 
@@ -178,7 +487,9 @@ export default function BestSurebet({ surebet }) {
         className="best-surebet-details"
         href="#surebets-ativas"
       >
-        Ver detalhes
+        Ver oportunidade completa
+
+        <ArrowRight size={17} />
       </a>
     </section>
   );

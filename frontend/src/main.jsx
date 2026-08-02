@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import App from "./App.jsx";
+import { FavoritesProvider } from "./context/FavoritesContext.jsx";
 import { NotificationProvider } from "./context/NotificationContext.jsx";
 import { SystemStatusProvider } from "./context/SystemStatusContext.jsx";
 
@@ -16,7 +17,9 @@ createRoot(document.getElementById("root")).render(
   <StrictMode>
     <SystemStatusProvider>
       <NotificationProvider>
-        <App />
+        <FavoritesProvider>
+          <App />
+        </FavoritesProvider>
       </NotificationProvider>
     </SystemStatusProvider>
   </StrictMode>,

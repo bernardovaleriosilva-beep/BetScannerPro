@@ -1,76 +1,75 @@
+import {
+  Building2,
+  ChartNoAxesCombined,
+  CircleDollarSign,
+  RadioTower,
+} from "lucide-react";
+
+import StatCard from "../ui/StatCard/StatCard";
+
 const cards = [
   {
     key: "jogos",
-    icon: "⚽",
+    icon: <RadioTower size={21} />,
     title: "Jogos Monitorados",
-    subtitle: "Em acompanhamento",
+    subtitle: "Atualização em tempo real",
+    color: "#2563eb",
     value: (dashboard, jogos) =>
-      dashboard.jogos ?? jogos.length,
+      dashboard?.jogos ?? jogos.length,
   },
   {
     key: "odds",
-    icon: "📈",
+    icon: <ChartNoAxesCombined size={21} />,
     title: "Odds Armazenadas",
-    subtitle: "Base atual",
+    subtitle: "Base atual monitorada",
+    color: "#7c3aed",
     value: (dashboard) =>
-      dashboard.odds ?? 0,
+      dashboard?.odds ?? 0,
   },
   {
     key: "surebets",
-    icon: "💰",
+    icon: <CircleDollarSign size={21} />,
     title: "Surebets Ativas",
-    subtitle: "Oportunidades",
+    subtitle: "Oportunidades encontradas",
+    color: "#16a34a",
     value: (dashboard, _, surebets) =>
-      dashboard.surebets_ativas ??
+      dashboard?.surebets_ativas ??
       surebets.length,
   },
   {
     key: "fontes",
-    icon: "🏢",
+    icon: <Building2 size={21} />,
     title: "Fontes Aprovadas",
     subtitle: "Casas monitoradas",
+    color: "#ea580c",
     value: (dashboard) =>
-      dashboard.fontes_aprovadas ?? 0,
+      dashboard?.fontes_aprovadas ?? 0,
   },
 ];
 
 export default function StatsCards({
-  dashboard,
-  jogos,
-  surebets,
+  dashboard = {},
+  jogos = [],
+  surebets = [],
 }) {
   return (
-    <section className="cards">
+    <section
+      className="cards stats-cards-premium"
+      aria-label="Indicadores principais"
+    >
       {cards.map((card) => (
-        <article
+        <StatCard
           key={card.key}
-          className="card card-premium"
-        >
-          <div className="card-premium__header">
-            <div className="card-premium__icon">
-              {card.icon}
-            </div>
-
-            <div>
-              <small>{card.subtitle}</small>
-              <span>{card.title}</span>
-            </div>
-          </div>
-
-          <strong>
-            {card.value(
-              dashboard,
-              jogos,
-              surebets,
-            )}
-          </strong>
-
-          <div className="card-premium__footer">
-            <span className="card-premium__live">
-              ● Atualização em tempo real
-            </span>
-          </div>
-        </article>
+          title={card.title}
+          value={card.value(
+            dashboard,
+            jogos,
+            surebets,
+          )}
+          subtitle={card.subtitle}
+          icon={card.icon}
+          color={card.color}
+        />
       ))}
     </section>
   );
