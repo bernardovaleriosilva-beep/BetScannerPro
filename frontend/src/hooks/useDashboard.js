@@ -116,9 +116,12 @@ function filtrarSurebets(
       surebet?.lucro_percentual,
     );
 
-    const score = normalizarNumero(
-      surebet?.opportunity_score,
-    );
+    const scoreInteligente =
+      normalizarNumero(
+        surebet
+          ?.opportunity_intelligence_score ??
+          surebet?.opportunity_score,
+      );
 
     const mercado = normalizarTexto(
       surebet?.mercado,
@@ -128,7 +131,7 @@ function filtrarSurebets(
       lucro >= lucroMinimo;
 
     const atendeScore =
-      score >= scoreMinimo;
+      scoreInteligente >= scoreMinimo;
 
     const atendeMercado =
       !mercadoFiltro ||
@@ -145,16 +148,46 @@ function filtrarSurebets(
 function ordenarSurebets(surebets) {
   return [...surebets].sort(
     (a, b) => {
-      const scoreA = normalizarNumero(
-        a?.opportunity_score,
-      );
+      const intelligenceScoreA =
+        normalizarNumero(
+          a
+            ?.opportunity_intelligence_score,
+        );
 
-      const scoreB = normalizarNumero(
-        b?.opportunity_score,
-      );
+      const intelligenceScoreB =
+        normalizarNumero(
+          b
+            ?.opportunity_intelligence_score,
+        );
 
-      if (scoreB !== scoreA) {
-        return scoreB - scoreA;
+      if (
+        intelligenceScoreB !==
+        intelligenceScoreA
+      ) {
+        return (
+          intelligenceScoreB -
+          intelligenceScoreA
+        );
+      }
+
+      const opportunityScoreA =
+        normalizarNumero(
+          a?.opportunity_score,
+        );
+
+      const opportunityScoreB =
+        normalizarNumero(
+          b?.opportunity_score,
+        );
+
+      if (
+        opportunityScoreB !==
+        opportunityScoreA
+      ) {
+        return (
+          opportunityScoreB -
+          opportunityScoreA
+        );
       }
 
       const lucroA = normalizarNumero(
@@ -227,12 +260,16 @@ export default function useDashboard() {
 
       const jogosNormalizados =
         normalizarLista(
-          dashboardNormalizado.jogos,
+          dashboardNormalizado
+            .jogos_lista,
         );
 
       const surebetsNormalizadas =
-        normalizarLista(
-          dashboardNormalizado.surebets,
+        ordenarSurebets(
+          normalizarLista(
+            dashboardNormalizado
+              .surebets,
+          ),
         );
 
       const analyticsNormalizado =

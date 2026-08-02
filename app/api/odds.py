@@ -16,6 +16,9 @@ from app.services.estatisticas_service import (
 from app.services.historico_service import (
     listar_historico,
 )
+from app.services.prediction_service import (
+    gerar_previsao_odd,
+)
 from database.database import get_db
 
 
@@ -113,13 +116,15 @@ def obter_analise_historico_odd(
     banco: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """
-    Retorna os dados completos da odd:
+    Retorna os dados analíticos completos da odd:
 
     - informações atuais;
     - histórico cronológico;
     - estatísticas temporais;
     - tendência;
-    - volatilidade.
+    - volatilidade;
+    - estimativa determinística baseada
+      no histórico recente.
     """
 
     odd = buscar_odd_ou_404(
@@ -133,6 +138,11 @@ def obter_analise_historico_odd(
     )
 
     estatisticas = gerar_estatisticas_odd(
+        banco=banco,
+        odd_id=odd_id,
+    )
+
+    previsao = gerar_previsao_odd(
         banco=banco,
         odd_id=odd_id,
     )
@@ -156,4 +166,6 @@ def obter_analise_historico_odd(
             historico,
         ),
         "estatisticas": estatisticas,
+        "previsao": previsao,
     }
+    

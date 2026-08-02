@@ -2,6 +2,10 @@ from collections import Counter
 from statistics import mean
 from typing import Any
 
+from app.services.opportunity_intelligence_service import (
+    calcular_opportunity_intelligence,
+)
+
 
 def calcular_opportunity_score(
     lucro_percentual: float,
@@ -190,6 +194,102 @@ def obter_casas_snapshot(
     return sorted(casas)
 
 
+def obter_tendencia_surebet(
+    surebet: dict[str, Any],
+) -> str:
+    """
+    Normaliza o campo de tendência da surebet.
+    """
+
+    tendencia = surebet.get(
+        "tendencia",
+        "ESTAVEL",
+    )
+
+    if isinstance(tendencia, dict):
+        tendencia = tendencia.get(
+            "nivel",
+            tendencia.get(
+                "titulo",
+                "ESTAVEL",
+            ),
+        )
+
+    valor = str(
+        tendencia or "ESTAVEL",
+    ).upper()
+
+    if valor not in {
+        "ALTA",
+        "BAIXA",
+        "ESTAVEL",
+    }:
+        return "ESTAVEL"
+
+    return valor
+
+
+def obter_volatilidade_surebet(
+    surebet: dict[str, Any],
+) -> str:
+    """
+    Normaliza o campo de volatilidade da surebet.
+    """
+
+    volatilidade = surebet.get(
+        "volatilidade",
+        "SEM_DADOS",
+    )
+
+    if isinstance(volatilidade, dict):
+        volatilidade = volatilidade.get(
+            "nivel",
+            "SEM_DADOS",
+        )
+
+    valor = str(
+        volatilidade or "SEM_DADOS",
+    ).upper()
+
+    if valor not in {
+        "BAIXA",
+        "MEDIA",
+        "ALTA",
+        "SEM_DADOS",
+    }:
+        return "SEM_DADOS"
+
+    return valor
+
+
+def obter_quantidade_mudancas_surebet(
+    surebet: dict[str, Any],
+) -> int:
+    """
+    Normaliza a quantidade de mudanças registrada
+    para a oportunidade.
+    """
+
+    try:
+        quantidade = int(
+            surebet.get(
+                "quantidade_mudancas",
+                0,
+            )
+            or 0
+        )
+    except (
+        TypeError,
+        ValueError,
+    ):
+        return 0
+
+    return max(
+        quantidade,
+        0,
+    )
+
+
 def enriquecer_surebet(
     surebet: dict[str, Any],
 ) -> dict[str, Any]:
@@ -237,6 +337,32 @@ def enriquecer_surebet(
         lucro_percentual=lucro_percentual,
     )
 
+    tendencia = obter_tendencia_surebet(
+        surebet,
+    )
+
+    volatilidade = obter_volatilidade_surebet(
+        surebet,
+    )
+
+    quantidade_mudancas = (
+        obter_quantidade_mudancas_surebet(
+            surebet,
+        )
+    )
+
+    opportunity_intelligence = (
+        calcular_opportunity_intelligence(
+            lucro_percentual=lucro_percentual,
+            opportunity_score=score,
+            tendencia=tendencia,
+            volatilidade=volatilidade,
+            quantidade_mudancas=(
+                quantidade_mudancas
+            ),
+        )
+    )
+
     classificacao = {
         "titulo": confianca["titulo"],
         "estrelas": estrelas,
@@ -266,6 +392,16 @@ def enriquecer_surebet(
             "Poucas casas na composição",
         )
 
+    if volatilidade == "ALTA":
+        alertas.append(
+            "Alta volatilidade detectada",
+        )
+
+    if quantidade_mudancas > 5:
+        alertas.append(
+            "Muitas alterações recentes",
+        )
+
     return {
         **surebet,
         "opportunity_score": score,
@@ -276,6 +412,27 @@ def enriquecer_surebet(
         "recomendacao": recomendacao,
         "casas_utilizadas": casas,
         "alertas": alertas,
+        "tendencia": tendencia,
+        "volatilidade": volatilidade,
+        "quantidade_mudancas": (
+            quantidade_mudancas
+        ),
+        "opportunity_intelligence": (
+            opportunity_intelligence
+        ),
+        "opportunity_intelligence_score": (
+            opportunity_intelligence["score"]
+        ),
+        "prioridade": (
+            opportunity_intelligence[
+                "prioridade"
+            ]
+        ),
+        "motivos_prioridade": (
+            opportunity_intelligence[
+                "motivos"
+            ]
+        ),
     }
 
 
@@ -294,6 +451,8 @@ def gerar_resumo_inteligente(
                 "melhor_casa": None,
                 "mercado_principal": None,
                 "score_medio": 0,
+                "intelligence_score_medio": 0.0,
+                "prioridade_principal": None,
             },
             "scanner_status": "Sem oportunidades",
             "insights": [
@@ -328,6 +487,27 @@ def gerar_resumo_inteligente(
         for surebet in surebets_enriquecidas
     ]
 
+    intelligence_scores = [
+        float(
+            surebet.get(
+                "opportunity_intelligence_score",
+                0,
+            )
+            or 0
+        )
+        for surebet in surebets_enriquecidas
+    ]
+
+    prioridades = Counter(
+        str(
+            surebet.get(
+                "prioridade",
+                "BAIXA",
+            )
+        )
+        for surebet in surebets_enriquecidas
+    )
+
     mercados = Counter(
         str(
             surebet.get(
@@ -357,6 +537,11 @@ def gerar_resumo_inteligente(
         mean(scores),
     )
 
+    intelligence_score_medio = round(
+        mean(intelligence_scores),
+        2,
+    )
+
     melhor_casa = None
 
     if casas:
@@ -381,29 +566,70 @@ def gerar_resumo_inteligente(
             "quantidade": quantidade,
         }
 
+    prioridade_principal = None
+
+    if prioridades:
+        prioridade, quantidade = (
+            prioridades.most_common(1)[0]
+        )
+
+        prioridade_principal = {
+            "prioridade": prioridade,
+            "quantidade": quantidade,
+        }
+
     insights: list[str] = []
 
     if lucro_medio >= 5:
         insights.append(
-            "A média de lucro das oportunidades está excelente.",
+            "A média de lucro das oportunidades "
+            "está excelente.",
         )
     elif lucro_medio >= 2:
         insights.append(
-            "A média de lucro das oportunidades está favorável.",
+            "A média de lucro das oportunidades "
+            "está favorável.",
         )
 
     if score_medio >= 90:
         insights.append(
-            "O Opportunity Score médio está em nível muito alto.",
+            "O Opportunity Score médio está em "
+            "nível muito alto.",
         )
     elif score_medio >= 70:
         insights.append(
-            "O Opportunity Score médio está em bom nível.",
+            "O Opportunity Score médio está em "
+            "bom nível.",
+        )
+
+    if intelligence_score_medio >= 90:
+        insights.append(
+            "O índice médio de prioridade das "
+            "oportunidades está em nível máximo.",
+        )
+    elif intelligence_score_medio >= 75:
+        insights.append(
+            "As oportunidades apresentam alto "
+            "nível médio de prioridade.",
+        )
+
+    quantidade_prioridade_maxima = (
+        prioridades.get(
+            "MAXIMA",
+            0,
+        )
+    )
+
+    if quantidade_prioridade_maxima > 0:
+        insights.append(
+            f"{quantidade_prioridade_maxima} "
+            "oportunidade(s) possui(em) prioridade máxima.",
         )
 
     if len(surebets_enriquecidas) >= 10:
         insights.append(
-            "Há uma grande quantidade de oportunidades disponíveis.",
+            "Há uma grande quantidade de "
+            "oportunidades disponíveis.",
         )
 
     if mercado_principal:
@@ -420,14 +646,16 @@ def gerar_resumo_inteligente(
 
     if not insights:
         insights.append(
-            "O scanner está operando normalmente, mas ainda há poucos dados para análises avançadas.",
+            "O scanner está operando normalmente, "
+            "mas ainda há poucos dados para análises "
+            "avançadas.",
         )
 
-    if score_medio >= 90:
+    if intelligence_score_medio >= 90:
         scanner_status = "Excelente"
-    elif score_medio >= 70:
+    elif intelligence_score_medio >= 75:
         scanner_status = "Bom"
-    elif score_medio >= 50:
+    elif intelligence_score_medio >= 55:
         scanner_status = "Regular"
     else:
         scanner_status = "Atenção"
@@ -443,6 +671,12 @@ def gerar_resumo_inteligente(
                 mercado_principal
             ),
             "score_medio": score_medio,
+            "intelligence_score_medio": (
+                intelligence_score_medio
+            ),
+            "prioridade_principal": (
+                prioridade_principal
+            ),
         },
         "scanner_status": scanner_status,
         "insights": insights,

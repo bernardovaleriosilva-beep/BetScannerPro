@@ -14,6 +14,85 @@ from app.services.intelligence_service import (
 )
 
 
+def normalizar_numero(
+    valor: Any,
+) -> float:
+    """
+    Converte valores numéricos de forma segura.
+
+    Retorna zero quando o valor for inválido.
+    """
+
+    try:
+        numero = float(
+            valor or 0,
+        )
+    except (
+        TypeError,
+        ValueError,
+    ):
+        return 0.0
+
+    return numero
+
+
+def obter_chave_ordenacao(
+    surebet: dict[str, Any],
+) -> tuple[float, float, float]:
+    """
+    Define a prioridade de ordenação das surebets.
+
+    Ordem:
+
+    1. Opportunity Intelligence Score;
+    2. Opportunity Score;
+    3. Lucro percentual.
+    """
+
+    intelligence_score = normalizar_numero(
+        surebet.get(
+            "opportunity_intelligence_score",
+            0,
+        ),
+    )
+
+    opportunity_score = normalizar_numero(
+        surebet.get(
+            "opportunity_score",
+            0,
+        ),
+    )
+
+    lucro_percentual = normalizar_numero(
+        surebet.get(
+            "lucro_percentual",
+            0,
+        ),
+    )
+
+    return (
+        intelligence_score,
+        opportunity_score,
+        lucro_percentual,
+    )
+
+
+def ordenar_surebets(
+    surebets: list[dict[str, Any]],
+) -> None:
+    """
+    Ordena a lista de surebets do maior
+    índice de inteligência para o menor.
+
+    A ordenação ocorre na própria lista.
+    """
+
+    surebets.sort(
+        key=obter_chave_ordenacao,
+        reverse=True,
+    )
+
+
 def buscar_jogos() -> list[dict[str, Any]]:
     """
     Busca e formata os jogos disponíveis na API.
@@ -32,8 +111,9 @@ def buscar_surebets(
     lucro_minimo: float = 0.0,
 ) -> list[dict[str, Any]]:
     """
-    Busca as oportunidades de surebet e adiciona
-    os indicadores do Intelligence Engine.
+    Busca as oportunidades de surebet, adiciona
+    os indicadores do Intelligence Engine e
+    ordena pela prioridade inteligente.
     """
 
     if banca_total <= 0:
@@ -55,21 +135,18 @@ def buscar_surebets(
         if oportunidade is None:
             continue
 
-        surebets.append(
+        oportunidade_enriquecida = (
             enriquecer_surebet(
                 oportunidade,
             )
         )
 
-    surebets.sort(
-        key=lambda item: float(
-            item.get(
-                "lucro_percentual",
-                0,
-            )
-            or 0
-        ),
-        reverse=True,
+        surebets.append(
+            oportunidade_enriquecida,
+        )
+
+    ordenar_surebets(
+        surebets,
     )
 
     return surebets
@@ -82,6 +159,12 @@ def buscar_dashboard(
     """
     Monta o dashboard com jogos, surebets e
     indicadores consolidados de inteligência.
+
+    As surebets são ordenadas por:
+
+    1. Opportunity Intelligence Score;
+    2. Opportunity Score;
+    3. Lucro percentual.
     """
 
     if banca_total <= 0:
@@ -108,21 +191,18 @@ def buscar_dashboard(
         if oportunidade is None:
             continue
 
-        surebets.append(
+        oportunidade_enriquecida = (
             enriquecer_surebet(
                 oportunidade,
             )
         )
 
-    surebets.sort(
-        key=lambda item: float(
-            item.get(
-                "lucro_percentual",
-                0,
-            )
-            or 0
-        ),
-        reverse=True,
+        surebets.append(
+            oportunidade_enriquecida,
+        )
+
+    ordenar_surebets(
+        surebets,
     )
 
     intelligence = gerar_resumo_inteligente(
@@ -166,5 +246,10 @@ def buscar_dashboard(
                 lucro_minimo,
                 2,
             ),
+            "ordenacao": [
+                "opportunity_intelligence_score",
+                "opportunity_score",
+                "lucro_percentual",
+            ],
         },
     }
