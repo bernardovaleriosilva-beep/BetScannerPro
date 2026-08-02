@@ -5,10 +5,7 @@ import {
   useState,
 } from "react";
 
-import { obterAnalytics } from "../services/analyticsService";
 import { obterDashboard } from "../services/dashboardService";
-import { listarJogos } from "../services/jogoService";
-import { listarSurebets } from "../services/surebetService";
 import websocketService from "../services/websocketService";
 
 const INTERVALO_ATUALIZACAO = 60_000;
@@ -19,62 +16,250 @@ const FILTROS_INICIAIS = {
   mercado: "",
 };
 
-export default function useDashboard() {
-  const [dashboard, setDashboard] = useState({});
-  const [jogos, setJogos] = useState([]);
-  const [surebets, setSurebets] = useState([]);
-  const [analytics, setAnalytics] = useState(null);
+function normalizarLista(valor) {
+  return Array.isArray(valor)
+    ? valor
+    : [];
+}
 
-  const [filtros, setFiltros] = useState(
-    FILTROS_INICIAIS,
+function normalizarObjeto(valor) {
+  return (
+    valor &&
+    typeof valor === "object" &&
+    !Array.isArray(valor)
+  )
+    ? valor
+    : {};
+}
+
+function normalizarNumero(valor) {
+  const numero = Number(valor);
+
+  return Number.isFinite(numero)
+    ? numero
+    : 0;
+}
+
+function normalizarTexto(valor) {
+  return String(valor ?? "")
+    .trim()
+    .toLowerCase();
+}
+
+function montarAnalytics(dashboardData) {
+  const dashboardNormalizado =
+    normalizarObjeto(dashboardData);
+
+  const analyticsDashboard =
+    normalizarObjeto(
+      dashboardNormalizado.analytics,
+    );
+
+  const summaryAnalytics =
+    normalizarObjeto(
+      analyticsDashboard.summary,
+    );
+
+  const summaryDireto =
+    normalizarObjeto(
+      dashboardNormalizado.summary,
+    );
+
+  const insightsAnalytics =
+    normalizarLista(
+      analyticsDashboard.insights,
+    );
+
+  const insightsDiretos =
+    normalizarLista(
+      dashboardNormalizado.insights,
+    );
+
+  return {
+    ...analyticsDashboard,
+
+    summary: {
+      ...summaryDireto,
+      ...summaryAnalytics,
+    },
+
+    insights:
+      insightsAnalytics.length > 0
+        ? insightsAnalytics
+        : insightsDiretos,
+
+    scanner_status:
+      analyticsDashboard.scanner_status ??
+      dashboardNormalizado.scanner_status ??
+      "Sem dados",
+  };
+}
+
+function filtrarSurebets(
+  surebets,
+  filtros,
+) {
+  const lucroMinimo = normalizarNumero(
+    filtros?.lucro,
   );
 
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState("");
+  const scoreMinimo = normalizarNumero(
+    filtros?.score,
+  );
 
-  const [websocketOnline, setWebsocketOnline] =
+  const mercadoFiltro = normalizarTexto(
+    filtros?.mercado,
+  );
+
+  return surebets.filter((surebet) => {
+    const lucro = normalizarNumero(
+      surebet?.lucro_percentual,
+    );
+
+    const score = normalizarNumero(
+      surebet?.opportunity_score,
+    );
+
+    const mercado = normalizarTexto(
+      surebet?.mercado,
+    );
+
+    const atendeLucro =
+      lucro >= lucroMinimo;
+
+    const atendeScore =
+      score >= scoreMinimo;
+
+    const atendeMercado =
+      !mercadoFiltro ||
+      mercado === mercadoFiltro;
+
+    return (
+      atendeLucro &&
+      atendeScore &&
+      atendeMercado
+    );
+  });
+}
+
+function ordenarSurebets(surebets) {
+  return [...surebets].sort(
+    (a, b) => {
+      const scoreA = normalizarNumero(
+        a?.opportunity_score,
+      );
+
+      const scoreB = normalizarNumero(
+        b?.opportunity_score,
+      );
+
+      if (scoreB !== scoreA) {
+        return scoreB - scoreA;
+      }
+
+      const lucroA = normalizarNumero(
+        a?.lucro_percentual,
+      );
+
+      const lucroB = normalizarNumero(
+        b?.lucro_percentual,
+      );
+
+      return lucroB - lucroA;
+    },
+  );
+}
+
+export default function useDashboard() {
+  const [dashboard, setDashboard] =
+    useState({});
+
+  const [jogos, setJogos] =
+    useState([]);
+
+  const [
+    todasSurebets,
+    setTodasSurebets,
+  ] = useState([]);
+
+  const [analytics, setAnalytics] =
+    useState(null);
+
+  const [
+    melhorSurebetBackend,
+    setMelhorSurebetBackend,
+  ] = useState(null);
+
+  const [filtros, setFiltros] =
+    useState(FILTROS_INICIAIS);
+
+  const [loading, setLoading] =
+    useState(true);
+
+  const [refreshing, setRefreshing] =
     useState(false);
 
-  const [ultimoEvento, setUltimoEvento] =
-    useState(null);
+  const [error, setError] =
+    useState("");
+
+  const [
+    websocketOnline,
+    setWebsocketOnline,
+  ] = useState(false);
+
+  const [
+    ultimoEvento,
+    setUltimoEvento,
+  ] = useState(null);
 
   const carregar = useCallback(async () => {
     try {
       setRefreshing(true);
       setError("");
 
-      const [
-        dashboardData,
-        jogosData,
-        surebetsData,
-        analyticsData,
-      ] = await Promise.all([
-        obterDashboard(),
-        listarJogos(),
-        listarSurebets({
-          lucroMinimo: filtros.lucro,
-          scoreMinimo: filtros.score,
-          mercado: filtros.mercado,
-        }),
-        obterAnalytics(),
-      ]);
+      const dashboardData =
+        await obterDashboard();
 
-      setDashboard(dashboardData ?? {});
+      const dashboardNormalizado =
+        normalizarObjeto(
+          dashboardData,
+        );
+
+      const jogosNormalizados =
+        normalizarLista(
+          dashboardNormalizado.jogos,
+        );
+
+      const surebetsNormalizadas =
+        normalizarLista(
+          dashboardNormalizado.surebets,
+        );
+
+      const analyticsNormalizado =
+        montarAnalytics(
+          dashboardNormalizado,
+        );
+
+      setDashboard(
+        dashboardNormalizado,
+      );
 
       setJogos(
-        Array.isArray(jogosData)
-          ? jogosData
-          : [],
+        jogosNormalizados,
       );
 
-      setSurebets(
-        Array.isArray(surebetsData)
-          ? surebetsData
-          : [],
+      setTodasSurebets(
+        surebetsNormalizadas,
       );
 
-      setAnalytics(analyticsData ?? null);
+      setAnalytics(
+        analyticsNormalizado,
+      );
+
+      setMelhorSurebetBackend(
+        dashboardNormalizado
+          .melhor_surebet ?? null,
+      );
     } catch (err) {
       console.error(
         "Erro ao carregar o Dashboard:",
@@ -84,120 +269,178 @@ export default function useDashboard() {
       setError(
         err instanceof Error
           ? err.message
-          : "Erro inesperado ao carregar os dados.",
+          : (
+            "Erro inesperado ao carregar " +
+            "os dados."
+          ),
       );
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [filtros]);
+  }, []);
 
   const aplicarFiltros = useCallback(
     (novosFiltros) => {
       setFiltros({
-        lucro: Number(
-          novosFiltros?.lucro ?? 0,
+        lucro: normalizarNumero(
+          novosFiltros?.lucro,
         ),
-        score: Number(
-          novosFiltros?.score ?? 0,
+
+        score: normalizarNumero(
+          novosFiltros?.score,
         ),
-        mercado:
-          novosFiltros?.mercado?.trim() ?? "",
+
+        mercado: normalizarTexto(
+          novosFiltros?.mercado,
+        ),
       });
     },
     [],
   );
 
   useEffect(() => {
-    const carregamentoInicial = window.setTimeout(
-      () => {
+    const carregamentoInicial =
+      window.setTimeout(() => {
         void carregar();
-      },
-      0,
-    );
+      }, 0);
 
-    const intervalo = window.setInterval(
-      () => {
+    const intervalo =
+      window.setInterval(() => {
         void carregar();
-      },
-      INTERVALO_ATUALIZACAO,
-    );
+      }, INTERVALO_ATUALIZACAO);
 
     return () => {
-      window.clearTimeout(carregamentoInicial);
-      window.clearInterval(intervalo);
+      window.clearTimeout(
+        carregamentoInicial,
+      );
+
+      window.clearInterval(
+        intervalo,
+      );
     };
   }, [carregar]);
 
   useEffect(() => {
     websocketService.connect();
 
-    const verificarConexao = window.setInterval(
-      () => {
+    const verificarConexao =
+      window.setInterval(() => {
         setWebsocketOnline(
           websocketService.connected,
         );
-      },
-      1_000,
-    );
+      }, 1_000);
 
     const unsubscribe =
-      websocketService.subscribe((evento) => {
-        console.log(
-          "Evento WebSocket recebido:",
-          evento,
-        );
+      websocketService.subscribe(
+        (evento) => {
+          console.log(
+            "Evento WebSocket recebido:",
+            evento,
+          );
 
-        setUltimoEvento(evento);
+          setUltimoEvento(evento);
 
-        if (
-          evento.tipo === "conexao" &&
-          evento.status === "conectado"
-        ) {
-          setWebsocketOnline(true);
-          return;
-        }
+          if (
+            evento.tipo === "conexao" &&
+            evento.status === "conectado"
+          ) {
+            setWebsocketOnline(true);
+            return;
+          }
 
-        const eventosQueAtualizamDashboard = [
-          "nova_surebet",
-          "surebet_atualizada",
-          "surebet_desativada",
-          "odds_atualizadas",
-          "scanner_concluido",
-        ];
+          const eventosQueAtualizamDashboard = [
+            "nova_surebet",
+            "surebet_atualizada",
+            "surebet_desativada",
+            "odds_atualizadas",
+            "scanner_concluido",
+          ];
 
-        if (
-          eventosQueAtualizamDashboard.includes(
-            evento.tipo,
-          )
-        ) {
-          void carregar();
-        }
-      });
+          if (
+            eventosQueAtualizamDashboard.includes(
+              evento.tipo,
+            )
+          ) {
+            void carregar();
+          }
+        },
+      );
 
     return () => {
-      window.clearInterval(verificarConexao);
+      window.clearInterval(
+        verificarConexao,
+      );
+
       unsubscribe();
     };
   }, [carregar]);
 
+  const surebets = useMemo(() => {
+    const filtradas = filtrarSurebets(
+      todasSurebets,
+      filtros,
+    );
+
+    return ordenarSurebets(
+      filtradas,
+    );
+  }, [
+    todasSurebets,
+    filtros,
+  ]);
+
   const melhorSurebet = useMemo(() => {
-    if (!surebets.length) {
+    if (surebets.length > 0) {
+      return surebets[0];
+    }
+
+    const filtrosAtivos =
+      filtros.lucro > 0 ||
+      filtros.score > 0 ||
+      Boolean(filtros.mercado);
+
+    if (filtrosAtivos) {
       return null;
     }
 
-    return [...surebets].sort(
-      (a, b) =>
-        Number(b.lucro_percentual ?? 0) -
-        Number(a.lucro_percentual ?? 0),
-    )[0];
-  }, [surebets]);
+    return melhorSurebetBackend;
+  }, [
+    surebets,
+    filtros,
+    melhorSurebetBackend,
+  ]);
+
+  const summary = useMemo(
+    () =>
+      normalizarObjeto(
+        analytics?.summary,
+      ),
+    [analytics],
+  );
+
+  const insights = useMemo(
+    () =>
+      normalizarLista(
+        analytics?.insights,
+      ),
+    [analytics],
+  );
+
+  const scannerStatus =
+    analytics?.scanner_status ??
+    dashboard?.scanner_status ??
+    "Sem dados";
 
   return {
     dashboard,
     jogos,
     surebets,
+    todasSurebets,
     analytics,
+    summary,
+    insights,
+    scannerStatus,
     melhorSurebet,
 
     filtros,
