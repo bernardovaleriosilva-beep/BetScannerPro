@@ -19,6 +19,12 @@ from app.services.historico_service import (
 from app.services.prediction_service import (
     gerar_previsao_odd,
 )
+from app.services.trend_engine import (
+    calcular_trend,
+)
+from app.services.trend_intelligence import (
+    analisar_trend,
+)
 from database.database import get_db
 
 
@@ -75,6 +81,30 @@ def serializar_historico(
     ]
 
 
+def extrair_valores_historico(
+    historico: list[Any],
+) -> list[float]:
+    """
+    Extrai os valores numéricos do histórico
+    em ordem cronológica.
+    """
+
+    valores: list[float] = []
+
+    for item in historico:
+        try:
+            valores.append(
+                float(item.valor),
+            )
+        except (
+            TypeError,
+            ValueError,
+        ):
+            continue
+
+    return valores
+
+
 @router.get("/{odd_id}/historico")
 def obter_historico_odd(
     odd_id: int = Path(
@@ -123,8 +153,9 @@ def obter_analise_historico_odd(
     - estatísticas temporais;
     - tendência;
     - volatilidade;
-    - estimativa determinística baseada
-      no histórico recente.
+    - previsão determinística;
+    - Trend Engine;
+    - Trend Intelligence.
     """
 
     odd = buscar_odd_ou_404(
@@ -137,6 +168,12 @@ def obter_analise_historico_odd(
         odd_id=odd_id,
     )
 
+    valores_historico = (
+        extrair_valores_historico(
+            historico,
+        )
+    )
+
     estatisticas = gerar_estatisticas_odd(
         banco=banco,
         odd_id=odd_id,
@@ -145,6 +182,14 @@ def obter_analise_historico_odd(
     previsao = gerar_previsao_odd(
         banco=banco,
         odd_id=odd_id,
+    )
+
+    trend = calcular_trend(
+        valores_historico,
+    )
+
+    trend_intelligence = analisar_trend(
+        trend,
     )
 
     return {
@@ -167,5 +212,8 @@ def obter_analise_historico_odd(
         ),
         "estatisticas": estatisticas,
         "previsao": previsao,
+        "trend": trend,
+        "trend_intelligence": (
+            trend_intelligence
+        ),
     }
-    

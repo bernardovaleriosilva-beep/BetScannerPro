@@ -9,9 +9,24 @@ from app.models.bookmaker_fonte import BookmakerFonte
 from app.models.jogo import Jogo
 from app.models.odd import Odd
 from app.models.surebet import Surebet
+from app.services.decision_engine import (
+    decidir_surebet,
+)
+from app.services.historico_service import (
+    listar_historico,
+)
 from app.services.intelligence_service import (
     enriquecer_surebet,
     gerar_resumo_inteligente,
+)
+from app.services.surebet_engine import (
+    analisar_surebet,
+)
+from app.services.trend_engine import (
+    calcular_trend,
+)
+from app.services.trend_intelligence import (
+    analisar_trend,
 )
 from database.database import get_db
 
@@ -38,6 +53,24 @@ def normalizar_numero(
         return 0.0
 
 
+def normalizar_inteiro(
+    valor: Any,
+) -> int | None:
+    """
+    Converte um valor em inteiro.
+
+    Retorna None quando o valor for inválido.
+    """
+
+    try:
+        return int(valor)
+    except (
+        TypeError,
+        ValueError,
+    ):
+        return None
+
+
 def serializar_jogo(
     jogo: Jogo,
 ) -> dict[str, Any]:
@@ -62,7 +95,7 @@ def serializar_surebet(
 ) -> dict[str, Any]:
     """
     Converte uma surebet do banco em dicionário
-    compatível com o Intelligence Engine.
+    compatível com os motores de inteligência.
     """
 
     lucro_estimado = (
@@ -72,6 +105,15 @@ def serializar_surebet(
         - normalizar_numero(
             surebet.investimento_total,
         )
+    )
+
+    snapshot = (
+        surebet.snapshot
+        if isinstance(
+            surebet.snapshot,
+            list,
+        )
+        else []
     )
 
     return {
@@ -94,14 +136,7 @@ def serializar_surebet(
             lucro_estimado,
             2,
         ),
-        "snapshot": (
-            surebet.snapshot
-            if isinstance(
-                surebet.snapshot,
-                list,
-            )
-            else []
-        ),
+        "snapshot": snapshot,
         "ativa": bool(
             surebet.ativa,
         ),
@@ -110,18 +145,239 @@ def serializar_surebet(
     }
 
 
+def extrair_valores_historico(
+    historico: list[Any],
+) -> list[float]:
+    """
+    Extrai valores válidos do histórico
+    em ordem cronológica.
+    """
+
+    valores: list[float] = []
+
+    for item in historico:
+        try:
+            valores.append(
+                float(item.valor),
+            )
+        except (
+            TypeError,
+            ValueError,
+        ):
+            continue
+
+    return valores
+
+
+def gerar_analise_odd_snapshot(
+    banco: Session,
+    aposta: dict[str, Any],
+) -> dict[str, Any]:
+    """
+    Enriquece uma odd do snapshot com:
+
+    - histórico disponível;
+    - Trend Engine;
+    - Trend Intelligence.
+    """
+
+    odd_id = normalizar_inteiro(
+        aposta.get("odd_id"),
+    )
+
+    if odd_id is None:
+        trend = calcular_trend([])
+
+        return {
+            **aposta,
+            "trend": trend,
+            "trend_intelligence": analisar_trend(
+                trend,
+            ),
+            "quantidade_registros_historicos": 0,
+        }
+
+    odd = (
+        banco.query(Odd)
+        .filter(
+            Odd.id == odd_id,
+        )
+        .first()
+    )
+
+    if odd is None:
+        trend = calcular_trend([])
+
+        return {
+            **aposta,
+            "odd_id": odd_id,
+            "trend": trend,
+            "trend_intelligence": analisar_trend(
+                trend,
+            ),
+            "quantidade_registros_historicos": 0,
+        }
+
+    historico = listar_historico(
+        banco=banco,
+        odd_id=odd_id,
+    )
+
+    valores_historico = (
+        extrair_valores_historico(
+            historico,
+        )
+    )
+
+    trend = calcular_trend(
+        valores_historico,
+    )
+
+    trend_intelligence = analisar_trend(
+        trend,
+    )
+
+    return {
+        **aposta,
+        "odd_id": odd.id,
+        "valor_atual": normalizar_numero(
+            odd.odd,
+        ),
+        "ultima_atualizacao": (
+            odd.ultima_atualizacao
+        ),
+        "trend": trend,
+        "trend_intelligence": (
+            trend_intelligence
+        ),
+        "quantidade_registros_historicos": (
+            len(valores_historico)
+        ),
+    }
+
+
+def enriquecer_surebet_com_tendencias(
+    banco: Session,
+    surebet: dict[str, Any],
+) -> dict[str, Any]:
+    """
+    Enriquece a surebet com:
+
+    - análise das odds;
+    - Surebet Intelligence;
+    - Decision Engine.
+    """
+
+    snapshot = (
+        surebet.get("snapshot")
+        if isinstance(
+            surebet.get("snapshot"),
+            list,
+        )
+        else []
+    )
+
+    odds_analisadas = [
+        gerar_analise_odd_snapshot(
+            banco=banco,
+            aposta=aposta,
+        )
+        for aposta in snapshot
+        if isinstance(
+            aposta,
+            dict,
+        )
+    ]
+
+    surebet_intelligence = analisar_surebet(
+        odds_analisadas,
+    )
+
+    surebet_enriquecida = {
+        **surebet,
+        "snapshot": odds_analisadas,
+        "odds_analisadas": len(
+            odds_analisadas,
+        ),
+        "surebet_intelligence": (
+            surebet_intelligence
+        ),
+        "surebet_intelligence_score": (
+            normalizar_numero(
+                surebet_intelligence.get(
+                    "score",
+                    0,
+                )
+            )
+        ),
+        "prioridade_surebet": (
+            surebet_intelligence.get(
+                "prioridade",
+                "SEM_DADOS",
+            )
+        ),
+    }
+
+    decision = decidir_surebet(
+        surebet_enriquecida,
+    )
+
+    return {
+        **surebet_enriquecida,
+        "decision": decision,
+        "decision_score": normalizar_numero(
+            decision.get(
+                "confianca",
+                0,
+            )
+        ),
+        "decision_action": decision.get(
+            "acao",
+            "SEM_ACAO",
+        ),
+        "decision_priority": decision.get(
+            "prioridade",
+            "SEM_DADOS",
+        ),
+        "decision_reason": decision.get(
+            "motivo",
+            "Nenhuma justificativa disponível.",
+        ),
+    }
+
+
 def obter_chave_ordenacao(
     surebet: dict[str, Any],
-) -> tuple[float, float, float]:
+) -> tuple[
+    float,
+    float,
+    float,
+    float,
+    float,
+]:
     """
     Ordena pelas métricas mais relevantes:
 
-    1. Intelligence Score;
-    2. Opportunity Score;
-    3. Lucro percentual.
+    1. Decision Score;
+    2. Surebet Intelligence Score;
+    3. Opportunity Intelligence Score;
+    4. Opportunity Score;
+    5. Lucro percentual.
     """
 
     return (
+        normalizar_numero(
+            surebet.get(
+                "decision_score",
+                0,
+            ),
+        ),
+        normalizar_numero(
+            surebet.get(
+                "surebet_intelligence_score",
+                0,
+            ),
+        ),
         normalizar_numero(
             surebet.get(
                 "opportunity_intelligence_score",
@@ -150,9 +406,8 @@ def obter_dashboard(
     """
     Retorna o dashboard unificado do BetScanner Pro.
 
-    A resposta preserva os contadores usados pelo
-    frontend e também inclui jogos, surebets e
-    indicadores completos de inteligência.
+    Preserva os contadores usados pelo frontend
+    e inclui jogos, surebets, análises e decisões.
     """
 
     quantidade_jogos = (
@@ -265,9 +520,19 @@ def obter_dashboard(
         for surebet in surebets_banco
     ]
 
-    surebets = [
-        enriquecer_surebet(surebet)
+    surebets_enriquecidas = [
+        enriquecer_surebet(
+            surebet,
+        )
         for surebet in surebets_brutas
+    ]
+
+    surebets = [
+        enriquecer_surebet_com_tendencias(
+            banco=banco,
+            surebet=surebet,
+        )
+        for surebet in surebets_enriquecidas
     ]
 
     surebets.sort(
@@ -285,8 +550,35 @@ def obter_dashboard(
         else None
     )
 
+    quantidade_executar = sum(
+        1
+        for surebet in surebets
+        if surebet.get(
+            "decision_action",
+        )
+        == "EXECUTAR"
+    )
+
+    quantidade_aguardar = sum(
+        1
+        for surebet in surebets
+        if surebet.get(
+            "decision_action",
+        )
+        == "AGUARDAR"
+    )
+
+    quantidade_descartar = sum(
+        1
+        for surebet in surebets
+        if surebet.get(
+            "decision_action",
+        )
+        == "DESCARTAR"
+    )
+
     return {
-        # Contadores preservados para compatibilidade.
+        # Contadores preservados.
         "jogos": int(
             quantidade_jogos,
         ),
@@ -303,7 +595,7 @@ def obter_dashboard(
             ultima_atualizacao
         ),
 
-        # Dados detalhados do dashboard unificado.
+        # Dados detalhados.
         "jogos_lista": jogos_lista,
         "surebets": surebets,
         "melhor_surebet": melhor_surebet,
@@ -313,6 +605,13 @@ def obter_dashboard(
         "total_surebets": len(
             surebets,
         ),
+
+        # Resumo das decisões.
+        "decisoes": {
+            "executar": quantidade_executar,
+            "aguardar": quantidade_aguardar,
+            "descartar": quantidade_descartar,
+        },
 
         # Intelligence Engine.
         "analytics": intelligence,
@@ -332,9 +631,12 @@ def obter_dashboard(
         "configuracao": {
             "origem": "postgresql",
             "ordenacao": [
+                "decision_score",
+                "surebet_intelligence_score",
                 "opportunity_intelligence_score",
                 "opportunity_score",
                 "lucro_percentual",
             ],
         },
     }
+    

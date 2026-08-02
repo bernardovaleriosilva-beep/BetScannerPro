@@ -3,12 +3,15 @@ import {
   BrainCircuit,
   Building2,
   ChartNoAxesCombined,
+  CheckCircle2,
   CircleDollarSign,
+  Clock3,
   Gauge,
   ShieldCheck,
   Sparkles,
   Target,
   TriangleAlert,
+  XCircle,
 } from "lucide-react";
 
 import "./BestSurebet.css";
@@ -39,7 +42,11 @@ function formatarPercentual(valor) {
   });
 }
 
-function limitarNumero(valor, minimo, maximo) {
+function limitarNumero(
+  valor,
+  minimo,
+  maximo,
+) {
   const numero = Number(valor);
 
   if (!Number.isFinite(numero)) {
@@ -168,6 +175,72 @@ function obterRecomendacao({
   };
 }
 
+function obterDecisao(surebet) {
+  const decision =
+    surebet?.decision &&
+    typeof surebet.decision === "object"
+      ? surebet.decision
+      : {};
+
+  const acao = String(
+    decision.acao ??
+      surebet?.decision_action ??
+      "AGUARDAR",
+  ).toUpperCase();
+
+  const confianca = limitarNumero(
+    decision.confianca ??
+      surebet?.decision_score,
+    0,
+    100,
+  );
+
+  const prioridade = String(
+    decision.prioridade ??
+      surebet?.decision_priority ??
+      "SEM_DADOS",
+  ).toUpperCase();
+
+  const motivo =
+    decision.motivo ??
+    surebet?.decision_reason ??
+    "Nenhuma justificativa disponível.";
+
+  if (acao === "EXECUTAR") {
+    return {
+      acao,
+      titulo: "Executar",
+      confianca,
+      prioridade,
+      motivo,
+      variante: "execute",
+      icone: CheckCircle2,
+    };
+  }
+
+  if (acao === "DESCARTAR") {
+    return {
+      acao,
+      titulo: "Descartar",
+      confianca,
+      prioridade,
+      motivo,
+      variante: "discard",
+      icone: XCircle,
+    };
+  }
+
+  return {
+    acao: "AGUARDAR",
+    titulo: "Aguardar",
+    confianca,
+    prioridade,
+    motivo,
+    variante: "wait",
+    icone: Clock3,
+  };
+}
+
 export default function BestSurebet({
   surebet,
 }) {
@@ -233,6 +306,19 @@ export default function BestSurebet({
     100,
   );
 
+  const intelligenceScore = limitarNumero(
+    surebet.opportunity_intelligence_score,
+    0,
+    100,
+  );
+
+  const surebetIntelligenceScore =
+    limitarNumero(
+      surebet.surebet_intelligence_score,
+      0,
+      100,
+    );
+
   const classificacao =
     surebet.classificacao ?? {};
 
@@ -245,25 +331,47 @@ export default function BestSurebet({
   );
 
   const confianca =
+    surebet.confianca ??
     obterNivelConfianca(score);
 
-  const risco = obterNivelRisco({
-    score,
-    lucroPercentual,
-    quantidadeCasas: casas.length,
-  });
+  const risco =
+    surebet.risco ??
+    obterNivelRisco({
+      score,
+      lucroPercentual,
+      quantidadeCasas: casas.length,
+    });
 
   const recomendacao =
+    surebet.recomendacao ??
     obterRecomendacao({
       score,
       lucroPercentual,
     });
+
+  const decisao = obterDecisao(
+    surebet,
+  );
+
+  const DecisionIcon =
+    decisao.icone;
 
   const jogo =
     surebet.jogo ??
     `${surebet.mandante ?? "Mandante"} x ${
       surebet.visitante ?? "Visitante"
     }`;
+
+  const tendenciasSubindo =
+    Number(
+      surebet.surebet_intelligence
+        ?.tendencias_subindo ?? 0,
+    );
+
+  const oddsAnalisadas =
+    Number(
+      surebet.odds_analisadas ?? 0,
+    );
 
   return (
     <section className="best-surebet">
@@ -281,6 +389,45 @@ export default function BestSurebet({
           )}
           %
         </span>
+      </div>
+
+      <div
+        className={[
+          "best-surebet-decision",
+          `best-surebet-decision--${decisao.variante}`,
+        ].join(" ")}
+      >
+        <div className="best-surebet-decision__icon">
+          <DecisionIcon size={26} />
+        </div>
+
+        <div className="best-surebet-decision__content">
+          <small>Decisão do sistema</small>
+
+          <strong>
+            {decisao.titulo}
+          </strong>
+
+          <p>
+            {decisao.motivo}
+          </p>
+        </div>
+
+        <div className="best-surebet-decision__score">
+          <small>Confiança</small>
+
+          <strong>
+            {formatarPercentual(
+              decisao.confianca,
+            )}
+            %
+          </strong>
+
+          <span>
+            {decisao.prioridade
+              .replaceAll("_", " ")}
+          </span>
+        </div>
       </div>
 
       <div className="best-surebet-game">
@@ -332,7 +479,10 @@ export default function BestSurebet({
                   key={index}
                   className={
                     index < estrelas
-                      ? "best-surebet-star best-surebet-star--active"
+                      ? (
+                        "best-surebet-star " +
+                        "best-surebet-star--active"
+                      )
                       : "best-surebet-star"
                   }
                 >
@@ -364,9 +514,67 @@ export default function BestSurebet({
         </p>
       </div>
 
+      <div className="best-surebet-intelligence-grid">
+        <article>
+          <small>
+            Opportunity Intelligence
+          </small>
+
+          <strong>
+            {formatarPercentual(
+              intelligenceScore,
+            )}
+          </strong>
+
+          <span>
+            {surebet.prioridade ??
+              "Sem prioridade"}
+          </span>
+        </article>
+
+        <article>
+          <small>
+            Surebet Intelligence
+          </small>
+
+          <strong>
+            {formatarPercentual(
+              surebetIntelligenceScore,
+            )}
+          </strong>
+
+          <span>
+            {surebet.prioridade_surebet ??
+              "Sem prioridade"}
+          </span>
+        </article>
+
+        <article>
+          <small>
+            Tendências positivas
+          </small>
+
+          <strong>
+            {tendenciasSubindo}/
+            {oddsAnalisadas}
+          </strong>
+
+          <span>
+            odds subindo
+          </span>
+        </article>
+      </div>
+
       <div className="best-surebet-analysis-grid">
         <article
-          className={`best-surebet-analysis best-surebet-analysis--${confianca.variante}`}
+          className={[
+            "best-surebet-analysis",
+            `best-surebet-analysis--${
+              confianca.variante ??
+              confianca.cor ??
+              "good"
+            }`,
+          ].join(" ")}
         >
           <span className="best-surebet-analysis__icon">
             <ShieldCheck size={19} />
@@ -374,6 +582,7 @@ export default function BestSurebet({
 
           <div>
             <small>Confiança</small>
+
             <strong>
               {confianca.titulo}
             </strong>
@@ -381,7 +590,14 @@ export default function BestSurebet({
         </article>
 
         <article
-          className={`best-surebet-analysis best-surebet-analysis--${risco.variante}`}
+          className={[
+            "best-surebet-analysis",
+            `best-surebet-analysis--${
+              risco.variante ??
+              risco.cor ??
+              "warning"
+            }`,
+          ].join(" ")}
         >
           <span className="best-surebet-analysis__icon">
             <TriangleAlert size={19} />
@@ -389,12 +605,22 @@ export default function BestSurebet({
 
           <div>
             <small>Risco operacional</small>
-            <strong>{risco.titulo}</strong>
+
+            <strong>
+              {risco.titulo}
+            </strong>
           </div>
         </article>
 
         <article
-          className={`best-surebet-analysis best-surebet-analysis--${recomendacao.variante}`}
+          className={[
+            "best-surebet-analysis",
+            `best-surebet-analysis--${
+              recomendacao.variante ??
+              recomendacao.cor ??
+              "good"
+            }`,
+          ].join(" ")}
         >
           <span className="best-surebet-analysis__icon">
             <BrainCircuit size={19} />
@@ -402,6 +628,7 @@ export default function BestSurebet({
 
           <div>
             <small>Recomendação</small>
+
             <strong>
               {recomendacao.titulo}
             </strong>

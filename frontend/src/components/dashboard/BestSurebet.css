@@ -47,6 +47,164 @@
   font-weight: 900;
 }
 
+/* ---------------------------------
+   Decision Engine
+---------------------------------- */
+
+.best-surebet-decision {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+  padding: 16px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  border-radius: 16px;
+  background: rgba(15, 29, 47, 0.72);
+}
+
+.best-surebet-decision__icon {
+  display: flex;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+}
+
+.best-surebet-decision__content {
+  min-width: 0;
+}
+
+.best-surebet-decision__content small {
+  display: block;
+  color: #94a3b8;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+
+.best-surebet-decision__content strong {
+  display: block;
+  margin-top: 4px;
+  color: #f8fafc;
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.best-surebet-decision__content p {
+  margin: 6px 0 0;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.best-surebet-decision__score {
+  min-width: 95px;
+  padding-left: 14px;
+  border-left: 1px solid rgba(148, 163, 184, 0.13);
+  text-align: right;
+}
+
+.best-surebet-decision__score small {
+  display: block;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.best-surebet-decision__score strong {
+  display: block;
+  margin-top: 4px;
+  color: #f8fafc;
+  font-size: 20px;
+}
+
+.best-surebet-decision__score span {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.best-surebet-decision--execute {
+  border-color: rgba(34, 197, 94, 0.24);
+  background:
+    linear-gradient(
+      135deg,
+      rgba(34, 197, 94, 0.12),
+      rgba(15, 29, 47, 0.8)
+    );
+}
+
+.best-surebet-decision--execute
+  .best-surebet-decision__icon {
+  background: rgba(34, 197, 94, 0.14);
+  color: #4ade80;
+}
+
+.best-surebet-decision--execute
+  .best-surebet-decision__content strong,
+.best-surebet-decision--execute
+  .best-surebet-decision__score span {
+  color: #86efac;
+}
+
+.best-surebet-decision--wait {
+  border-color: rgba(245, 158, 11, 0.24);
+  background:
+    linear-gradient(
+      135deg,
+      rgba(245, 158, 11, 0.1),
+      rgba(15, 29, 47, 0.8)
+    );
+}
+
+.best-surebet-decision--wait
+  .best-surebet-decision__icon {
+  background: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+}
+
+.best-surebet-decision--wait
+  .best-surebet-decision__content strong,
+.best-surebet-decision--wait
+  .best-surebet-decision__score span {
+  color: #fcd34d;
+}
+
+.best-surebet-decision--discard {
+  border-color: rgba(239, 68, 68, 0.24);
+  background:
+    linear-gradient(
+      135deg,
+      rgba(239, 68, 68, 0.1),
+      rgba(15, 29, 47, 0.8)
+    );
+}
+
+.best-surebet-decision--discard
+  .best-surebet-decision__icon {
+  background: rgba(239, 68, 68, 0.14);
+  color: #f87171;
+}
+
+.best-surebet-decision--discard
+  .best-surebet-decision__content strong,
+.best-surebet-decision--discard
+  .best-surebet-decision__score span {
+  color: #fca5a5;
+}
+
+/* ---------------------------------
+   Jogo
+---------------------------------- */
+
 .best-surebet-game {
   display: flex;
   align-items: flex-start;
@@ -100,6 +258,10 @@
   background: rgba(59, 130, 246, 0.1);
   color: #93c5fd;
 }
+
+/* ---------------------------------
+   Opportunity Score
+---------------------------------- */
 
 .best-surebet-score {
   padding: 18px;
@@ -177,6 +339,66 @@
   line-height: 1.6;
 }
 
+/* ---------------------------------
+   Intelligence Scores
+---------------------------------- */
+
+.best-surebet-intelligence-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    3,
+    minmax(0, 1fr)
+  );
+  gap: 11px;
+  margin-top: 15px;
+}
+
+.best-surebet-intelligence-grid article {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid rgba(139, 92, 246, 0.14);
+  border-radius: 13px;
+  background:
+    linear-gradient(
+      145deg,
+      rgba(139, 92, 246, 0.08),
+      rgba(15, 29, 47, 0.58)
+    );
+}
+
+.best-surebet-intelligence-grid small {
+  display: block;
+  color: #94a3b8;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.4;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.best-surebet-intelligence-grid strong {
+  display: block;
+  margin-top: 7px;
+  color: #f8fafc;
+  font-size: 20px;
+}
+
+.best-surebet-intelligence-grid span {
+  display: block;
+  overflow: hidden;
+  margin-top: 5px;
+  color: #a78bfa;
+  font-size: 10px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* ---------------------------------
+   Confiança, risco e recomendação
+---------------------------------- */
+
 .best-surebet-analysis-grid {
   display: grid;
   grid-template-columns: repeat(
@@ -246,6 +468,10 @@
   color: #f87171;
 }
 
+/* ---------------------------------
+   Financeiro
+---------------------------------- */
+
 .best-surebet-financial {
   display: grid;
   grid-template-columns: repeat(
@@ -277,6 +503,10 @@
   color: #f8fafc;
   font-size: 15px;
 }
+
+/* ---------------------------------
+   Análise textual
+---------------------------------- */
 
 .best-surebet-intelligence {
   display: flex;
@@ -313,6 +543,10 @@
   line-height: 1.6;
 }
 
+/* ---------------------------------
+   Casas
+---------------------------------- */
+
 .best-surebet-houses {
   margin-top: 15px;
   padding: 14px;
@@ -338,6 +572,10 @@
   font-size: 12px;
 }
 
+/* ---------------------------------
+   Link de detalhes
+---------------------------------- */
+
 .best-surebet-details {
   display: flex;
   align-items: center;
@@ -351,12 +589,21 @@
   font-size: 12px;
   font-weight: 800;
   text-decoration: none;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    transform 160ms ease;
 }
 
 .best-surebet-details:hover {
   border-color: rgba(59, 130, 246, 0.3);
   background: rgba(59, 130, 246, 0.12);
+  transform: translateY(-1px);
 }
+
+/* ---------------------------------
+   Estado vazio
+---------------------------------- */
 
 .best-surebet-empty {
   display: flex;
@@ -380,9 +627,36 @@
   line-height: 1.6;
 }
 
+/* ---------------------------------
+   Responsividade
+---------------------------------- */
+
+@media (max-width: 900px) {
+  .best-surebet-intelligence-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 720px) {
+  .best-surebet {
+    padding: 18px;
+  }
+
   .best-surebet-game {
     flex-direction: column;
+  }
+
+  .best-surebet-decision {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .best-surebet-decision__score {
+    grid-column: 1 / -1;
+    padding-top: 12px;
+    padding-left: 0;
+    border-top: 1px solid rgba(148, 163, 184, 0.13);
+    border-left: 0;
+    text-align: left;
   }
 
   .best-surebet-analysis-grid,
@@ -392,5 +666,38 @@
 
   .best-surebet-classification {
     align-self: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .best-surebet-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .best-surebet-profit {
+    align-self: flex-start;
+  }
+
+  .best-surebet-decision {
+    grid-template-columns: 1fr;
+  }
+
+  .best-surebet-decision__icon {
+    width: 42px;
+    height: 42px;
+  }
+
+  .best-surebet-decision__score {
+    grid-column: auto;
+  }
+
+  .best-surebet-score__header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .best-surebet-game h2 {
+    font-size: 19px;
   }
 }
