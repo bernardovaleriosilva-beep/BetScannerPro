@@ -4,7 +4,25 @@ import {
   useState,
 } from "react";
 
-import { obterAnaliseOdd } from "../services/oddAnalysisService";
+import {
+  obterAnaliseOdd,
+} from "../services/oddAnalysisService";
+
+function normalizarObjeto(valor) {
+  return (
+    valor &&
+    typeof valor === "object" &&
+    !Array.isArray(valor)
+  )
+    ? valor
+    : null;
+}
+
+function normalizarLista(valor) {
+  return Array.isArray(valor)
+    ? valor
+    : [];
+}
 
 export default function useOddAnalysis(
   oddId,
@@ -23,6 +41,7 @@ export default function useOddAnalysis(
       setAnalise(null);
       setError("");
       setLoading(false);
+
       return;
     }
 
@@ -31,13 +50,14 @@ export default function useOddAnalysis(
       setError("");
 
       const dados =
-        await obterAnaliseOdd(oddId);
+        await obterAnaliseOdd(
+          oddId,
+        );
 
       setAnalise(
-        dados &&
-          typeof dados === "object"
-          ? dados
-          : null,
+        normalizarObjeto(
+          dados,
+        ),
       );
     } catch (err) {
       console.error(
@@ -50,7 +70,10 @@ export default function useOddAnalysis(
       setError(
         err instanceof Error
           ? err.message
-          : "Erro ao carregar a análise da odd.",
+          : (
+            "Erro ao carregar a análise " +
+            "da odd."
+          ),
       );
     } finally {
       setLoading(false);
@@ -70,20 +93,44 @@ export default function useOddAnalysis(
     };
   }, [carregar]);
 
+  const odd = normalizarObjeto(
+    analise?.odd,
+  );
+
+  const historico =
+    normalizarLista(
+      analise?.historico,
+    );
+
+  const estatisticas =
+    normalizarObjeto(
+      analise?.estatisticas,
+    );
+
+  const previsao =
+    normalizarObjeto(
+      analise?.previsao,
+    );
+
+  const trend =
+    normalizarObjeto(
+      analise?.trend,
+    );
+
+  const trendIntelligence =
+    normalizarObjeto(
+      analise?.trend_intelligence,
+    );
+
   return {
     analise,
-    odd: analise?.odd ?? null,
-    historico: Array.isArray(
-      analise?.historico,
-    )
-      ? analise.historico
-      : [],
-    estatisticas:
-      analise?.estatisticas &&
-      typeof analise.estatisticas ===
-        "object"
-        ? analise.estatisticas
-        : null,
+
+    odd,
+    historico,
+    estatisticas,
+    previsao,
+    trend,
+    trendIntelligence,
 
     loading,
     error,

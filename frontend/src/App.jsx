@@ -5,9 +5,16 @@ import "./App.css";
 import AlertCenter from "./components/alerts/AlertCenter";
 import CommandCenter from "./components/command/CommandCenter";
 import ActivityFeed from "./components/dashboard/ActivityFeed";
+import AIConfidenceRadar from "./components/dashboard/AIConfidenceRadar";
+import AIRecommendationCard from "./components/dashboard/AIRecommendationCard";
+import AIScoreGauge from "./components/dashboard/AIScoreGauge";
 import BestSurebet from "./components/dashboard/BestSurebet";
+import DecisionDashboard from "./components/dashboard/DecisionDashboard";
 import ExecutiveSummary from "./components/dashboard/ExecutiveSummary";
 import InsightCards from "./components/dashboard/InsightCards";
+import OddsHeatMap from "./components/dashboard/OddsHeatMap";
+import OddsTimeline from "./components/dashboard/OddsTimeline";
+import PredictionCenter from "./components/dashboard/PredictionCenter";
 import RecentActivity from "./components/dashboard/RecentActivity";
 import StatusBar from "./components/dashboard/StatusBar";
 import ErrorMessage from "./components/ErrorMessage";
@@ -119,6 +126,14 @@ function App() {
     ? analytics.insights
     : [];
 
+  const recomendacaoIA =
+    melhorSurebet?.ai_recommendation ??
+    null;
+
+  const previsao =
+    melhorSurebet?.prediction_center ??
+    null;
+
   return (
     <div className="layout">
       <ToastContainer />
@@ -181,8 +196,14 @@ function App() {
 
               <FavoritesPanel />
 
-              <div className="dashboard-intelligence-grid">
-                <BestSurebet surebet={melhorSurebet} />
+              <div className="dashboard-ai-grid">
+                <AIRecommendationCard
+                  recommendation={recomendacaoIA}
+                />
+
+                <AIScoreGauge
+                  recommendation={recomendacaoIA}
+                />
 
                 <RecentActivity
                   ultimaAtualizacao={
@@ -197,6 +218,40 @@ function App() {
                 />
               </div>
 
+              <div className="dashboard-prediction-grid">
+                <PredictionCenter
+                  prediction={previsao}
+                />
+              </div>
+
+              <div className="dashboard-confidence-grid">
+                <AIConfidenceRadar
+                  surebet={melhorSurebet}
+                />
+              </div>
+
+              <div className="dashboard-decision-grid">
+                <DecisionDashboard
+                  surebet={melhorSurebet}
+                />
+
+                <BestSurebet
+                  surebet={melhorSurebet}
+                />
+              </div>
+
+              <div className="dashboard-heatmap-grid">
+                <OddsHeatMap
+                  surebet={melhorSurebet}
+                />
+              </div>
+
+              <div className="dashboard-timeline-grid">
+                <OddsTimeline
+                  surebet={melhorSurebet}
+                />
+              </div>
+
               <Suspense fallback={<ChartsSkeleton />}>
                 <div className="analytics-grid">
                   <MarketChart data={mercados} />
@@ -208,7 +263,9 @@ function App() {
               <ActivityFeed />
 
               <div id="surebets-ativas">
-                <SurebetsList surebets={surebets} />
+                <SurebetsList
+                  surebets={surebets}
+                />
               </div>
 
               <JogosTable jogos={jogos} />

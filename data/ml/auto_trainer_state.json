@@ -1,0 +1,14 @@
+{
+  "auto_trainer_version": "1.0.0",
+  "erros": 0,
+  "melhor_f1_score": null,
+  "melhor_roc_auc": null,
+  "modelo_atual": null,
+  "tentativas_treinamento": 0,
+  "total_amostras_ultimo_treino": 0,
+  "treinamentos_concluidos": 0,
+  "treinamentos_rejeitados": 0,
+  "ultima_verificacao_em": "2026-08-03T04:04:23.206202+00:00",
+  "ultimo_status": "AGUARDANDO_DADOS",
+  "ultimo_treinamento_em": null
+}

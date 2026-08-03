@@ -9,6 +9,9 @@ from app.models.bookmaker_fonte import BookmakerFonte
 from app.models.jogo import Jogo
 from app.models.odd import Odd
 from app.models.surebet import Surebet
+from app.services.ai_recommendation_service import (
+    gerar_recomendacao_ia,
+)
 from app.services.decision_engine import (
     decidir_surebet,
 )
@@ -18,6 +21,12 @@ from app.services.historico_service import (
 from app.services.intelligence_service import (
     enriquecer_surebet,
     gerar_resumo_inteligente,
+)
+from app.services.prediction_center_service import (
+    gerar_prediction_center,
+)
+from app.services.prediction_service import (
+    gerar_previsao_odd,
 )
 from app.services.surebet_engine import (
     analisar_surebet,
@@ -176,9 +185,11 @@ def gerar_analise_odd_snapshot(
     """
     Enriquece uma odd do snapshot com:
 
-    - histórico disponível;
+    - dados atuais;
+    - histórico;
     - Trend Engine;
-    - Trend Intelligence.
+    - Trend Intelligence;
+    - Prediction Engine.
     """
 
     odd_id = normalizar_inteiro(
@@ -194,6 +205,21 @@ def gerar_analise_odd_snapshot(
             "trend_intelligence": analisar_trend(
                 trend,
             ),
+            "previsao": {
+                "status": "DADOS_INSUFICIENTES",
+                "movimento_estimado": "INDEFINIDO",
+                "confianca_percentual": 0.0,
+                "valor_estimado": None,
+                "pontos_analisados": 0,
+                "explicacao": (
+                    "A odd não possui um identificador "
+                    "válido para gerar previsão."
+                ),
+                "aviso": (
+                    "Esta análise não garante o "
+                    "comportamento futuro da odd."
+                ),
+            },
             "quantidade_registros_historicos": 0,
         }
 
@@ -215,6 +241,21 @@ def gerar_analise_odd_snapshot(
             "trend_intelligence": analisar_trend(
                 trend,
             ),
+            "previsao": {
+                "status": "DADOS_INSUFICIENTES",
+                "movimento_estimado": "INDEFINIDO",
+                "confianca_percentual": 0.0,
+                "valor_estimado": None,
+                "pontos_analisados": 0,
+                "explicacao": (
+                    "A odd não foi encontrada no banco "
+                    "de dados."
+                ),
+                "aviso": (
+                    "Esta análise não garante o "
+                    "comportamento futuro da odd."
+                ),
+            },
             "quantidade_registros_historicos": 0,
         }
 
@@ -237,6 +278,11 @@ def gerar_analise_odd_snapshot(
         trend,
     )
 
+    previsao = gerar_previsao_odd(
+        banco=banco,
+        odd_id=odd_id,
+    )
+
     return {
         **aposta,
         "odd_id": odd.id,
@@ -250,6 +296,7 @@ def gerar_analise_odd_snapshot(
         "trend_intelligence": (
             trend_intelligence
         ),
+        "previsao": previsao,
         "quantidade_registros_historicos": (
             len(valores_historico)
         ),
@@ -263,9 +310,11 @@ def enriquecer_surebet_com_tendencias(
     """
     Enriquece a surebet com:
 
-    - análise das odds;
+    - análise individual das odds;
     - Surebet Intelligence;
-    - Decision Engine.
+    - Decision Engine;
+    - AI Recommendation Engine;
+    - Prediction Center.
     """
 
     snapshot = (
@@ -322,7 +371,7 @@ def enriquecer_surebet_com_tendencias(
         surebet_enriquecida,
     )
 
-    return {
+    surebet_com_decisao = {
         **surebet_enriquecida,
         "decision": decision,
         "decision_score": normalizar_numero(
@@ -345,6 +394,116 @@ def enriquecer_surebet_com_tendencias(
         ),
     }
 
+    ai_recommendation = gerar_recomendacao_ia(
+        surebet_com_decisao,
+    )
+
+    surebet_com_recomendacao = {
+        **surebet_com_decisao,
+        "ai_recommendation": (
+            ai_recommendation
+        ),
+        "ai_recommendation_score": (
+            normalizar_numero(
+                ai_recommendation.get(
+                    "score",
+                    0,
+                )
+            )
+        ),
+        "ai_recommendation_action": (
+            ai_recommendation.get(
+                "recomendacao",
+                "AGUARDAR",
+            )
+        ),
+        "ai_recommendation_level": (
+            ai_recommendation.get(
+                "nivel",
+                "BAIXO",
+            )
+        ),
+        "ai_recommendation_conclusion": (
+            ai_recommendation.get(
+                "conclusao",
+                "Sem conclusão disponível.",
+            )
+        ),
+    }
+
+    prediction_center = gerar_prediction_center(
+        surebet_com_recomendacao,
+    )
+
+    return {
+        **surebet_com_recomendacao,
+        "prediction_center": (
+            prediction_center
+        ),
+        "prediction_score": normalizar_numero(
+            prediction_center.get(
+                "prediction_score",
+                0,
+            )
+        ),
+        "prediction_action": (
+            prediction_center.get(
+                "recommended_action",
+                "AGUARDAR",
+            )
+        ),
+        "prediction_confidence": (
+            prediction_center.get(
+                "confidence",
+                "MUITO_BAIXA",
+            )
+        ),
+        "prediction_market_direction": (
+            prediction_center.get(
+                "market_direction",
+                "SEM_DADOS",
+            )
+        ),
+        "survival_probability": (
+            normalizar_numero(
+                prediction_center.get(
+                    "survival_probability",
+                    0,
+                )
+            )
+        ),
+        "disappearance_probability": (
+            normalizar_numero(
+                prediction_center.get(
+                    "disappearance_probability",
+                    0,
+                )
+            )
+        ),
+        "improvement_probability": (
+            normalizar_numero(
+                prediction_center.get(
+                    "improvement_probability",
+                    0,
+                )
+            )
+        ),
+        "estimated_lifetime_minutes": (
+            normalizar_numero(
+                prediction_center.get(
+                    "estimated_lifetime_minutes",
+                    0,
+                )
+            )
+        ),
+        "prediction_reason": (
+            prediction_center.get(
+                "reason",
+                "Sem justificativa disponível.",
+            )
+        ),
+    }
+
 
 def obter_chave_ordenacao(
     surebet: dict[str, Any],
@@ -354,18 +513,34 @@ def obter_chave_ordenacao(
     float,
     float,
     float,
+    float,
+    float,
 ]:
     """
     Ordena pelas métricas mais relevantes:
 
-    1. Decision Score;
-    2. Surebet Intelligence Score;
-    3. Opportunity Intelligence Score;
-    4. Opportunity Score;
-    5. Lucro percentual.
+    1. Prediction Score;
+    2. AI Recommendation Score;
+    3. Decision Score;
+    4. Surebet Intelligence Score;
+    5. Opportunity Intelligence Score;
+    6. Opportunity Score;
+    7. Lucro percentual.
     """
 
     return (
+        normalizar_numero(
+            surebet.get(
+                "prediction_score",
+                0,
+            ),
+        ),
+        normalizar_numero(
+            surebet.get(
+                "ai_recommendation_score",
+                0,
+            ),
+        ),
         normalizar_numero(
             surebet.get(
                 "decision_score",
@@ -407,7 +582,8 @@ def obter_dashboard(
     Retorna o dashboard unificado do BetScanner Pro.
 
     Preserva os contadores usados pelo frontend
-    e inclui jogos, surebets, análises e decisões.
+    e inclui jogos, surebets, análises, decisões,
+    recomendações e estimativas preditivas.
     """
 
     quantidade_jogos = (
@@ -577,6 +753,109 @@ def obter_dashboard(
         == "DESCARTAR"
     )
 
+    quantidade_ia_executar = sum(
+        1
+        for surebet in surebets
+        if surebet.get(
+            "ai_recommendation_action",
+        )
+        == "EXECUTAR"
+    )
+
+    quantidade_ia_aguardar = sum(
+        1
+        for surebet in surebets
+        if surebet.get(
+            "ai_recommendation_action",
+        )
+        == "AGUARDAR"
+    )
+
+    quantidade_ia_descartar = sum(
+        1
+        for surebet in surebets
+        if surebet.get(
+            "ai_recommendation_action",
+        )
+        == "DESCARTAR"
+    )
+
+    quantidade_prediction_executar = sum(
+        1
+        for surebet in surebets
+        if surebet.get(
+            "prediction_action",
+        )
+        == "EXECUTAR"
+    )
+
+    quantidade_prediction_monitorar = sum(
+        1
+        for surebet in surebets
+        if surebet.get(
+            "prediction_action",
+        )
+        == "MONITORAR"
+    )
+
+    quantidade_prediction_aguardar = sum(
+        1
+        for surebet in surebets
+        if surebet.get(
+            "prediction_action",
+        )
+        == "AGUARDAR"
+    )
+
+    quantidade_prediction_descartar = sum(
+        1
+        for surebet in surebets
+        if surebet.get(
+            "prediction_action",
+        )
+        == "DESCARTAR"
+    )
+
+    prediction_scores = [
+        normalizar_numero(
+            surebet.get(
+                "prediction_score",
+                0,
+            )
+        )
+        for surebet in surebets
+    ]
+
+    survival_probabilities = [
+        normalizar_numero(
+            surebet.get(
+                "survival_probability",
+                0,
+            )
+        )
+        for surebet in surebets
+    ]
+
+    prediction_score_medio = (
+        round(
+            sum(prediction_scores)
+            / len(prediction_scores),
+            2,
+        )
+        if prediction_scores
+        else 0.0
+    )
+
+    survival_probability_media = (
+        round(
+            sum(survival_probabilities)
+            / len(survival_probabilities),
+            2,
+        )
+        if survival_probabilities
+        else 0.0
+    )
+
     return {
         # Contadores preservados.
         "jogos": int(
@@ -613,6 +892,35 @@ def obter_dashboard(
             "descartar": quantidade_descartar,
         },
 
+        # Resumo das recomendações explicáveis.
+        "recomendacoes_ia": {
+            "executar": quantidade_ia_executar,
+            "aguardar": quantidade_ia_aguardar,
+            "descartar": quantidade_ia_descartar,
+        },
+
+        # Resumo do Prediction Center.
+        "previsoes": {
+            "executar": (
+                quantidade_prediction_executar
+            ),
+            "monitorar": (
+                quantidade_prediction_monitorar
+            ),
+            "aguardar": (
+                quantidade_prediction_aguardar
+            ),
+            "descartar": (
+                quantidade_prediction_descartar
+            ),
+            "prediction_score_medio": (
+                prediction_score_medio
+            ),
+            "survival_probability_media": (
+                survival_probability_media
+            ),
+        },
+
         # Intelligence Engine.
         "analytics": intelligence,
         "summary": intelligence.get(
@@ -631,12 +939,17 @@ def obter_dashboard(
         "configuracao": {
             "origem": "postgresql",
             "ordenacao": [
+                "prediction_score",
+                "ai_recommendation_score",
                 "decision_score",
                 "surebet_intelligence_score",
                 "opportunity_intelligence_score",
                 "opportunity_score",
                 "lucro_percentual",
             ],
+            "prediction_center": {
+                "tipo": "heuristico",
+                "machine_learning": False,
+            },
         },
     }
-    

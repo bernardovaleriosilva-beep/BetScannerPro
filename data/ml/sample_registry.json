@@ -1,0 +1,17 @@
+{
+  "atualizado_em": "2026-08-03T02:34:26.693785+00:00",
+  "surebets": {
+    "1": {
+      "ativa": true,
+      "jogo_id": 1,
+      "mercado": "h2h",
+      "primeiro_registro_em": "2026-08-03T02:34:26.690070+00:00",
+      "quantidade_registros": 1,
+      "surebet_id": 1,
+      "ultima_chave": "18c722014304510b7176deb78806dece422cf8c766ee46db5ab7e6d3295a2022",
+      "ultimo_registro_em": "2026-08-03T02:34:26.690070+00:00"
+    }
+  },
+  "total_registros": 1,
+  "version": "1.0.0"
+}
