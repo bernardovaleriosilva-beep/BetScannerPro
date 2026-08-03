@@ -19,17 +19,25 @@ from app.intelligence.alert_dispatcher import (
 from app.intelligence.batch_orchestrator import (
     executar_orchestrator_lote_seguro,
 )
+from app.intelligence.promotion.auto_promotion_engine import (
+    AutoPromotionEngine,
+    obter_auto_promotion_engine,
+)
+from app.intelligence.watchlist.monitor.watchlist_monitor import (
+    WatchlistMonitor,
+    obter_watchlist_monitor,
+)
 
 
 LOGGER = logging.getLogger(__name__)
 
-SCHEDULER_VERSION = "1.3.0"
+SCHEDULER_VERSION = "1.4.0"
 
+STATUS_OK = "OK"
 STATUS_PARADO = "PARADO"
 STATUS_EXECUTANDO = "EXECUTANDO"
 STATUS_AGUARDANDO = "AGUARDANDO"
 STATUS_ERRO = "ERRO"
-
 
 def _agora_iso() -> str:
     """
@@ -247,6 +255,9 @@ class AIScheduler:
         somente_alertas_ativos: bool = True,
         antispam_habilitado: bool = True,
         dispatcher_habilitado: bool = True,
+        watchlist_habilitada: bool = True,
+        watchlist_monitor: WatchlistMonitor | None = None,
+        auto_promotion_engine: AutoPromotionEngine | None = None,
     ) -> None:
         if not callable(
             fonte_surebets,
@@ -337,6 +348,20 @@ class AIScheduler:
             dispatcher_habilitado
         )
 
+        self.watchlist_habilitada = bool(
+            watchlist_habilitada
+        )
+
+        self.watchlist_monitor = (
+            watchlist_monitor
+            or obter_watchlist_monitor()
+        )
+
+        self.auto_promotion_engine = (
+            auto_promotion_engine
+            or obter_auto_promotion_engine()
+        )
+
         self._lock = threading.RLock()
         self._execution_lock = threading.Lock()
 
@@ -349,11 +374,14 @@ class AIScheduler:
         self._ultimos_alertas_brutos: dict[str, Any] | None = None
         self._ultimo_resultado_antispam: dict[str, Any] | None = None
         self._ultimo_resultado_dispatch: dict[str, Any] | None = None
+        self._ultimo_resultado_watchlist: dict[str, Any] | None = None
+        self._ultimo_resultado_auto_promotion: dict[str, Any] | None = None
         self._ultimos_alertas_liberados: list[
             dict[str, Any]
         ] = []
 
         self._ultimo_erro: str | None = None
+        self._ultimo_erro_watchlist: str | None = None
 
         self._iniciado_em: str | None = None
         self._parado_em: str | None = None
@@ -380,6 +408,20 @@ class AIScheduler:
         self._total_envios_canais = 0
         self._total_falhas_dispatch = 0
         self._ciclos_com_dispatch = 0
+
+        self._ciclos_watchlist = 0
+        self._ciclos_watchlist_com_erro = 0
+        self._total_watchlist_itens_ativos = 0
+        self._total_watchlist_processados = 0
+        self._total_watchlist_ausentes = 0
+        self._total_watchlist_desativados = 0
+        self._total_watchlist_conversoes = 0
+        self._total_promocoes_automaticas = 0
+        self._total_alertas_promocao_gerados = 0
+        self._total_alertas_promocao_liberados = 0
+        self._total_alertas_promocao_bloqueados = 0
+        self._total_alertas_promocao_despachados = 0
+        self._total_falhas_promocao = 0
 
         self._ciclos_com_alerta_bruto = 0
         self._ciclos_com_alerta_liberado = 0
@@ -598,6 +640,221 @@ class AIScheduler:
             if total_alertas > 0:
                 self._ciclos_com_dispatch += 1
 
+    def _executar_pipeline_watchlist(
+        self,
+    ) -> dict[str, Any]:
+        """
+        Executa de forma isolada o pipeline:
+
+        Watchlist Monitor
+        -> Auto Promotion Engine
+        -> Lifecycle / Anti-spam / Dispatcher
+
+        Qualquer falha neste pipeline é registrada sem
+        interromper o pipeline principal de surebets.
+        """
+
+        if not self.watchlist_habilitada:
+            return {
+                "pipeline": "WATCHLIST_PIPELINE",
+                "status": "DESABILITADO",
+                "executed": False,
+                "monitor_result": None,
+                "promotion_result": None,
+                "error": None,
+            }
+
+        try:
+            monitor_result = (
+                self.watchlist_monitor
+                .executar_ciclo()
+            )
+
+            promotion_result = (
+                self.auto_promotion_engine
+                .processar_seguro(
+                    monitor_result,
+                )
+            )
+
+            monitor_status = str(
+                monitor_result.get(
+                    "status",
+                    "SEM_STATUS",
+                )
+            ).upper()
+
+            promotion_status = str(
+                promotion_result.get(
+                    "status",
+                    "SEM_STATUS",
+                )
+            ).upper()
+
+            pipeline_status = (
+                "PARCIAL"
+                if (
+                    monitor_status in {
+                        STATUS_ERRO,
+                        "PARCIAL",
+                    }
+                    or promotion_status in {
+                        STATUS_ERRO,
+                        "PARCIAL",
+                    }
+                )
+                else STATUS_OK
+            )
+
+            resultado = {
+                "pipeline": "WATCHLIST_PIPELINE",
+                "status": pipeline_status,
+                "executed": True,
+                "monitor_result": monitor_result,
+                "promotion_result": promotion_result,
+                "error": None,
+            }
+
+            with self._lock:
+                self._ciclos_watchlist += 1
+                self._ultimo_resultado_watchlist = deepcopy(
+                    monitor_result,
+                )
+                self._ultimo_resultado_auto_promotion = deepcopy(
+                    promotion_result,
+                )
+                self._ultimo_erro_watchlist = None
+
+                self._total_watchlist_itens_ativos += (
+                    _normalizar_inteiro(
+                        monitor_result.get(
+                            "total_active_items",
+                            0,
+                        )
+                    )
+                )
+                self._total_watchlist_processados += (
+                    _normalizar_inteiro(
+                        monitor_result.get(
+                            "total_processed",
+                            0,
+                        )
+                    )
+                )
+                self._total_watchlist_ausentes += (
+                    _normalizar_inteiro(
+                        monitor_result.get(
+                            "total_missing",
+                            0,
+                        )
+                    )
+                )
+                self._total_watchlist_desativados += (
+                    _normalizar_inteiro(
+                        monitor_result.get(
+                            "total_deactivated",
+                            0,
+                        )
+                    )
+                )
+                self._total_watchlist_conversoes += (
+                    _normalizar_inteiro(
+                        monitor_result.get(
+                            "total_converted_to_surebet",
+                            0,
+                        )
+                    )
+                )
+                self._total_promocoes_automaticas += (
+                    _normalizar_inteiro(
+                        promotion_result.get(
+                            "promoted",
+                            0,
+                        )
+                    )
+                )
+                self._total_alertas_promocao_gerados += (
+                    _normalizar_inteiro(
+                        promotion_result.get(
+                            "alerts_generated",
+                            0,
+                        )
+                    )
+                )
+                self._total_alertas_promocao_liberados += (
+                    _normalizar_inteiro(
+                        promotion_result.get(
+                            "alerts_released",
+                            0,
+                        )
+                    )
+                )
+                self._total_alertas_promocao_bloqueados += (
+                    _normalizar_inteiro(
+                        promotion_result.get(
+                            "alerts_blocked",
+                            0,
+                        )
+                    )
+                )
+                self._total_alertas_promocao_despachados += (
+                    _normalizar_inteiro(
+                        promotion_result.get(
+                            "alerts_dispatched",
+                            0,
+                        )
+                    )
+                )
+                self._total_falhas_promocao += (
+                    _normalizar_inteiro(
+                        promotion_result.get(
+                            "errors",
+                            0,
+                        )
+                    )
+                    + _normalizar_inteiro(
+                        promotion_result.get(
+                            "dispatch_failures",
+                            0,
+                        )
+                    )
+                    + _normalizar_inteiro(
+                        promotion_result.get(
+                            "lifecycle_errors",
+                            0,
+                        )
+                    )
+                )
+
+                if pipeline_status != STATUS_OK:
+                    self._ciclos_watchlist_com_erro += 1
+
+            return resultado
+
+        except Exception as erro:
+            LOGGER.exception(
+                "Erro durante o pipeline da Watchlist."
+            )
+
+            with self._lock:
+                self._ciclos_watchlist += 1
+                self._ciclos_watchlist_com_erro += 1
+                self._total_falhas_promocao += 1
+                self._ultimo_erro_watchlist = str(
+                    erro,
+                )
+
+            return {
+                "pipeline": "WATCHLIST_PIPELINE",
+                "status": STATUS_ERRO,
+                "executed": False,
+                "monitor_result": None,
+                "promotion_result": None,
+                "error": str(
+                    erro,
+                ),
+            }
+
     def executar_ciclo(
         self,
         *,
@@ -610,7 +867,9 @@ class AIScheduler:
         2. Executa o Batch Orchestrator.
         3. Gera os alertas brutos.
         4. Aplica deduplicação e anti-spam.
-        5. Retorna somente alertas liberados.
+        5. Executa o Watchlist Monitor.
+        6. Processa conversões no Auto Promotion.
+        7. Retorna os resultados consolidados.
         """
 
         if not self._execution_lock.acquire(
@@ -795,6 +1054,10 @@ class AIScheduler:
                 dispatch_result,
             )
 
+            watchlist_pipeline_result = (
+                self._executar_pipeline_watchlist()
+            )
+
             if self.incluir_resultado_completo:
                 batch_result_publico = (
                     batch_result_interno
@@ -835,6 +1098,9 @@ class AIScheduler:
                 ),
                 "dispatch_result": (
                     dispatch_result
+                ),
+                "watchlist_pipeline_result": (
+                    watchlist_pipeline_result
                 ),
                 "alerts": alertas_liberados,
                 "summary": {
@@ -911,6 +1177,74 @@ class AIScheduler:
                         _normalizar_inteiro(
                             dispatch_result.get(
                                 "total_failures",
+                                0,
+                            )
+                        )
+                    ),
+                    "watchlist_enabled": (
+                        self.watchlist_habilitada
+                    ),
+                    "watchlist_status": (
+                        watchlist_pipeline_result.get(
+                            "status",
+                        )
+                    ),
+                    "watchlist_processed": (
+                        _normalizar_inteiro(
+                            _normalizar_objeto(
+                                watchlist_pipeline_result.get(
+                                    "monitor_result",
+                                )
+                            ).get(
+                                "total_processed",
+                                0,
+                            )
+                        )
+                    ),
+                    "watchlist_conversions": (
+                        _normalizar_inteiro(
+                            _normalizar_objeto(
+                                watchlist_pipeline_result.get(
+                                    "monitor_result",
+                                )
+                            ).get(
+                                "total_converted_to_surebet",
+                                0,
+                            )
+                        )
+                    ),
+                    "automatic_promotions": (
+                        _normalizar_inteiro(
+                            _normalizar_objeto(
+                                watchlist_pipeline_result.get(
+                                    "promotion_result",
+                                )
+                            ).get(
+                                "promoted",
+                                0,
+                            )
+                        )
+                    ),
+                    "promotion_alerts_generated": (
+                        _normalizar_inteiro(
+                            _normalizar_objeto(
+                                watchlist_pipeline_result.get(
+                                    "promotion_result",
+                                )
+                            ).get(
+                                "alerts_generated",
+                                0,
+                            )
+                        )
+                    ),
+                    "promotion_alerts_dispatched": (
+                        _normalizar_inteiro(
+                            _normalizar_objeto(
+                                watchlist_pipeline_result.get(
+                                    "promotion_result",
+                                )
+                            ).get(
+                                "alerts_dispatched",
                                 0,
                             )
                         )
@@ -1232,6 +1566,30 @@ class AIScheduler:
                 self._ultimos_alertas_liberados,
             )
 
+    def ultimo_resultado_watchlist(
+        self,
+    ) -> dict[str, Any] | None:
+        """
+        Retorna o último resultado do Watchlist Monitor.
+        """
+
+        with self._lock:
+            return deepcopy(
+                self._ultimo_resultado_watchlist,
+            )
+
+    def ultimo_resultado_auto_promotion(
+        self,
+    ) -> dict[str, Any] | None:
+        """
+        Retorna o último resultado do Auto Promotion.
+        """
+
+        with self._lock:
+            return deepcopy(
+                self._ultimo_resultado_auto_promotion,
+            )
+
     def status(
         self,
     ) -> dict[str, Any]:
@@ -1282,6 +1640,9 @@ class AIScheduler:
                     ),
                     "dispatcher_enabled": (
                         self.dispatcher_habilitado
+                    ),
+                    "watchlist_enabled": (
+                        self.watchlist_habilitada
                     ),
                 },
                 "timestamps": {
@@ -1352,11 +1713,73 @@ class AIScheduler:
                     "cycles_with_released_alert": (
                         self._ciclos_com_alerta_liberado
                     ),
+                    "watchlist_cycles": (
+                        self._ciclos_watchlist
+                    ),
+                    "watchlist_cycles_with_error": (
+                        self._ciclos_watchlist_com_erro
+                    ),
+                    "total_watchlist_active_items": (
+                        self._total_watchlist_itens_ativos
+                    ),
+                    "total_watchlist_processed": (
+                        self._total_watchlist_processados
+                    ),
+                    "total_watchlist_missing": (
+                        self._total_watchlist_ausentes
+                    ),
+                    "total_watchlist_deactivated": (
+                        self._total_watchlist_desativados
+                    ),
+                    "total_watchlist_conversions": (
+                        self._total_watchlist_conversoes
+                    ),
+                    "total_automatic_promotions": (
+                        self._total_promocoes_automaticas
+                    ),
+                    "total_promotion_alerts_generated": (
+                        self._total_alertas_promocao_gerados
+                    ),
+                    "total_promotion_alerts_released": (
+                        self._total_alertas_promocao_liberados
+                    ),
+                    "total_promotion_alerts_blocked": (
+                        self._total_alertas_promocao_bloqueados
+                    ),
+                    "total_promotion_alerts_dispatched": (
+                        self._total_alertas_promocao_despachados
+                    ),
+                    "total_promotion_failures": (
+                        self._total_falhas_promocao
+                    ),
                     "released_alerts_by_level": dict(
                         self._alertas_liberados_por_nivel
                     ),
                 },
                 "last_error": self._ultimo_erro,
+                "last_watchlist_error": (
+                    self._ultimo_erro_watchlist
+                ),
+                "last_watchlist_status": (
+                    self._ultimo_resultado_watchlist.get(
+                        "status",
+                    )
+                    if isinstance(
+                        self._ultimo_resultado_watchlist,
+                        dict,
+                    )
+                    else None
+                ),
+                "last_auto_promotion_status": (
+                    self._ultimo_resultado_auto_promotion.get(
+                        "status",
+                    )
+                    if isinstance(
+                        self._ultimo_resultado_auto_promotion,
+                        dict,
+                    )
+                    else None
+                ),
                 "last_batch_status": (
                     self._ultimo_resultado.get(
                         "batch_result",
@@ -1455,6 +1878,9 @@ def configurar_scheduler(
     somente_alertas_ativos: bool = True,
     antispam_habilitado: bool = True,
     dispatcher_habilitado: bool = True,
+    watchlist_habilitada: bool = True,
+    watchlist_monitor: WatchlistMonitor | None = None,
+    auto_promotion_engine: AutoPromotionEngine | None = None,
 ) -> AIScheduler:
     """
     Cria ou substitui a instância global.
@@ -1503,6 +1929,15 @@ def configurar_scheduler(
             ),
             dispatcher_habilitado=(
                 dispatcher_habilitado
+            ),
+            watchlist_habilitada=(
+                watchlist_habilitada
+            ),
+            watchlist_monitor=(
+                watchlist_monitor
+            ),
+            auto_promotion_engine=(
+                auto_promotion_engine
             ),
         )
 
@@ -1632,4 +2067,35 @@ def obter_ultimo_dispatch_scheduler(
     return (
         _SCHEDULER_INSTANCE
         .ultimo_resultado_dispatch()
+    )
+
+def obter_ultimo_watchlist_scheduler(
+) -> dict[str, Any] | None:
+    """
+    Retorna o último resultado do Watchlist Monitor
+    executado pelo Scheduler.
+    """
+
+    if _SCHEDULER_INSTANCE is None:
+        return None
+
+    return (
+        _SCHEDULER_INSTANCE
+        .ultimo_resultado_watchlist()
+    )
+
+
+def obter_ultimo_auto_promotion_scheduler(
+) -> dict[str, Any] | None:
+    """
+    Retorna o último resultado do Auto Promotion
+    executado pelo Scheduler.
+    """
+
+    if _SCHEDULER_INSTANCE is None:
+        return None
+
+    return (
+        _SCHEDULER_INSTANCE
+        .ultimo_resultado_auto_promotion()
     )
